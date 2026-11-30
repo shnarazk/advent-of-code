@@ -5,7 +5,7 @@ authors = ["Narazaki, Shuji <shujinarazaki@protonmail.com>"]
 edition = "2024"
 autobins = false
 default-run = "adventofcode"
-rust-version = "1.100"
+rust-version = "1.100.1"
 
 [[bin]]
 name = "adventofcode"
