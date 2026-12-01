@@ -46,7 +46,7 @@ TUPLE: config year day alt ;
 
 : base-dir ( -- path ) "AOC_DIR" os-env ;
 
-: default-year ( -- n ) 2025 ;
+: default-year ( -- n ) 2026 ;
 
 : config>target ( config -- string )
   [ year>> ] [ day>> ] [ alt>> ] tri
