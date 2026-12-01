@@ -20,7 +20,7 @@ use {
 
 #[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 pub struct Puzzle {
-    line: Vec<()>,
+    line: Vec<usize>,
 }
 
 mod parser {
@@ -34,10 +34,10 @@ mod parser {
         },
     };
 
-    fn parse_line(s: &mut &str) -> ModalResult<()> {
-        ().parse_next(s)
+    fn parse_line(s: &mut &str) -> ModalResult<usize> {
+        parse_usize.parse_next(s)
     }
-    pub fn parse(s: &mut &str) -> ModalResult<Vec<()>> {
+    pub fn parse(s: &mut &str) -> ModalResult<Vec<usize>> {
         separated(1.., parse_line, newline).parse_next(s)
     }
 }
@@ -46,13 +46,27 @@ mod parser {
 impl AdventOfCode for Puzzle {
     fn prepare(&mut self, mut input: &str) -> Result<(), ParseError> {
         self.line = parser::parse(&mut input)?;
+        dbg!(&self.line);
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
-        1
+        let mut occurs: FxHashMap<usize, usize> =
+            HashMap::<usize, usize, BuildHasherDefault<FxHasher>>::default();
+        for n in &self.line {
+            *occurs.entry(*n).or_default() += 1;
+        }
+        let mut v: Vec<(usize, usize)> = occurs.into_iter().collect();
+        v.sort_by_key(|(_, count)| Reverse(*count));
+        v.into_iter().take(3).map(|(n, _)| n).product()
     }
     fn part2(&mut self) -> Self::Output2 {
-        // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
-        2
+        let mut occurs: FxHashMap<usize, usize> =
+            HashMap::<usize, usize, BuildHasherDefault<FxHasher>>::default();
+        for n in &self.line {
+            *occurs.entry(*n).or_default() += 1;
+        }
+        let mut v: Vec<(usize, usize)> = occurs.into_iter().collect();
+        v.sort_by_key(|(_, count)| *count);
+        v.into_iter().take(3).map(|(n, _)| n).product()
     }
 }
