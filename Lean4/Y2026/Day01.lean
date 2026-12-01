@@ -35,25 +35,21 @@ def parse : String → Option Input := AoCParser.parse parser
   where
     parser : Parser Input := Input.new <$> separated number eol
 
-#guard AoCParser.parse number "123" == some 123
-
 end parser
 
 namespace Part1
 
 def solve (data : Input) : Nat := Id.run do
-  let mut v : Array (Nat × Nat) := data.occurs.toArray
-  v := v.qsort (·.snd > ·.snd)
-  v.take 3 |>.map (·.fst) |>.iter |>.product
+  data.occurs.toArray.qsort (·.snd > ·.snd)
+    |>.take 3 |>.map (·.fst) |>.iter |>.product
 
 end Part1
 
 namespace Part2
 
 def solve (data : Input) : Nat := Id.run do
-  let mut v : Array (Nat × Nat) := data.occurs.toArray
-  v := v.qsort (·.snd < ·.snd)
-  v.take 3 |>.map (·.fst) |>.iter |>.product
+  data.occurs.toArray.qsort (·.snd < ·.snd)
+    |>.take 3 |>.map (·.fst) |>.iter |>.product
 
 end Part2
 
