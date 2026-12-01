@@ -1,34 +1,25 @@
 module
 
 public import Itertools
-public meta import Itertools
 public import WinnowParsers
-public meta import WinnowParsers
 public import «AoC».Basic
-public meta import «AoC».Basic
-public import «AoC».Combinator
 
 namespace Y2026.Day01
 
 open Std
 
-/-- The input data. -/
-structure Input where
-  occurs : HashMap Nat Nat
-deriving BEq, Repr
+abbrev Input := Array Nat
 
-instance : ToString Input where toString self := s!"{self.occurs.toList}"
-
-def Input.new (v : Array Nat) : Input := Id.run do
-  let occurs : HashMap Nat Nat := v.iter.fold
-    (fun h n ↦ h.alter n (fun o ↦ o.unwrapOr 0 + 1 |> some))
-    (HashMap.emptyWithCapacity 100)
-  Input.mk occurs
+def Input.new (v : Array Nat) : Input :=
+  v.iter.fold
+      (·.alter · (·.map (· + 1) <|> some 1))
+      (HashMap.emptyWithCapacity 100)
+    |>.toArray.qsort (·.snd < ·.snd)
+    |>.map (·.fst)
 
 namespace parser
 
 open WinnowParsers
-open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
@@ -39,17 +30,13 @@ end parser
 
 namespace Part1
 
-def solve (data : Input) : Nat := Id.run do
-  data.occurs.toArray.qsort (·.snd > ·.snd)
-    |>.take 3 |>.map (·.fst) |>.iter |>.product
+def solve (data : Input) : Nat := data.drop (data.size - 3) |>.iter |>.product
 
 end Part1
 
 namespace Part2
 
-def solve (data : Input) : Nat := Id.run do
-  data.occurs.toArray.qsort (·.snd < ·.snd)
-    |>.take 3 |>.map (·.fst) |>.iter |>.product
+def solve (data : Input) : Nat := data.take 3 |>.iter |>.product
 
 end Part2
 
