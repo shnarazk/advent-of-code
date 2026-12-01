@@ -30,7 +30,7 @@ impl AdventOfCode for Puzzle {
         for n in input.into_iter() {
             *occurs.entry(n).or_default() += 1;
         }
-        self.line = occurs.iter().map(|(n, c)| (*n, *c)).collect();
+        self.line = occurs.into_iter().collect::<Vec<_>>();
         self.line.sort_by_key(|(_, count)| *count);
         Ok(())
     }
