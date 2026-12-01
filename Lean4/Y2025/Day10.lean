@@ -171,7 +171,7 @@ instance : HMul (Array Vec) Vec Vec where
       (Array.replicate buttons[0]!.size 0)
 
 def upperLimits₁ (buttons : Array (Array Nat)) (goal : Array Nat) : Array Nat :=
-  buttons.map (·.iter.map (goal[·]!) |>.fold min (goal.max?.unwrapOr 0) |> (· + 1))
+  buttons.map (·.iter.map (goal[·]!) |>.fold min (goal.max?.getD 0) |> (· + 1))
 
 #guard upperLimits₁ #[#[0, 1], #[1, 2]] #[2, 5, 6] == #[3, 6]
 

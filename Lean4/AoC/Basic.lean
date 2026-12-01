@@ -293,13 +293,13 @@ def mapOr {α β : Type} : (Option α) → (α → β) → β → β
 
 imported from Rust
 -/
-@[inline]
+@[deprecated "Use `Option.getD` instead of 'unwrapOr`" (since := "2026-12-02")]
 def unwrapOr {α : Type} : (Option α) → α → α
   | some a, _ => a
   | none,  df => df
 
-#guard ((some "abc").unwrapOr ".") == "abc"
-#guard none.unwrapOr "." == "."
+-- #guard ((some "abc").unwrapOr ".") == "abc"
+-- #guard none.unwrapOr "." == "."
 
 end Option
 
