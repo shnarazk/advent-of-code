@@ -7,7 +7,6 @@ public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
 public import «AoC».Combinator
--- public import «AoC».Vec
 
 namespace Y2026.Day01
 
@@ -15,9 +14,16 @@ open Std
 
 /-- The input data. -/
 structure Input where
-deriving BEq, Hashable, Repr
+  occurs : HashMap Nat Nat
+deriving BEq, Repr
 
-instance : ToString Input where toString _ := s!""
+instance : ToString Input where toString self := s!"{self.occurs.toList}"
+
+def Input.new (v : Array Nat) : Input := Id.run do
+  let occurs : HashMap Nat Nat := v.iter.fold
+    (fun h n ↦ h.alter n (fun o ↦ o.unwrapOr 0 + 1 |> some))
+    (HashMap.emptyWithCapacity 100)
+  Input.mk occurs
 
 namespace parser
 
@@ -27,7 +33,7 @@ open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
   where
-    parser : Parser Input := return Input.mk
+    parser : Parser Input := Input.new <$> separated number eol
 
 #guard AoCParser.parse number "123" == some 123
 
@@ -35,19 +41,22 @@ end parser
 
 namespace Part1
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (data : Input) : Nat := Id.run do
+  let mut v : Array (Nat × Nat) := data.occurs.toArray
+  v := v.qsort (·.snd > ·.snd)
+  v.take 3 |>.map (·.fst) |>.iter |>.product
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (data : Input) : Nat := Id.run do
+  let mut v : Array (Nat × Nat) := data.occurs.toArray
+  v := v.qsort (·.snd < ·.snd)
+  v.take 3 |>.map (·.fst) |>.iter |>.product
 
 end Part2
 
-public def solve := AocProblem.config 2026 01
-  ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
-  Part1.solve
-  Part2.solve
+public def solve := AocProblem.config 2026 01 parser.parse Part1.solve Part2.solve
 
 end Y2026.Day01

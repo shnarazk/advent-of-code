@@ -200,7 +200,7 @@ def aoc : Cmd := `[Cli|
 
   EXTENSIONS:
     author "Author: shnarazk";
-    defaultValues! #[("year", "2025")]
+    defaultValues! #[("year", "2026")]
 ]
 
 -- def main (args : List String) : IO Unit := do aoc_driver args
