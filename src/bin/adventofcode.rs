@@ -195,7 +195,7 @@ fn bench(config: ConfigAoC) {
             ResultData {
                 year,
                 day,
-                time: (end - beg).as_secs_f64() * 1000.0,
+                time: ((end - beg).as_secs_f64() * 1000.0).max(0.01),
             }
         })
         .collect::<Vec<_>>();
