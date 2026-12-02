@@ -52,7 +52,7 @@ impl AdventOfCode for Puzzle {
         for c in self.program.iter() {
             actions[COLOR.iter().position(|a| *a == *c).unwrap()] += 1;
         }
-        while actions.iter().any(|c| *c > 0) {
+        for _ in self.program.iter() {
             for (i, n) in JUMP_TABLE[dist % 6].iter() {
                 if actions[*i] > 0 {
                     dist += *n;
