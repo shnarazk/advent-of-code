@@ -1,25 +1,13 @@
 //! <https://adventofcode.com/2026/day/2>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
 use {
-    crate::{
-        framework::{AdventOfCode, ParseError, aoc},
-        // geometric::{Dim2, NeighborIter},
-    },
-    rustc_data_structures::fx::{FxHashMap, FxHasher},
-    serde::Serialize,
-    std::{
-        cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap},
-        hash::BuildHasherDefault,
-        mem::swap,
-    },
+    crate::framework::{AdventOfCode, ParseError, aoc},
+    rustc_data_structures::fx::FxHasher,
+    std::{cmp::Reverse, collections::HashMap, hash::BuildHasherDefault},
 };
 
-const COLOR: [u8; 6] = [b'r', b'o', b'y', b'g', b'b', b'v'];
+const COLOR: [u8; 6] = *b"roygbv";
 
-#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Debug, Default)]
 pub struct Puzzle {
     program: Vec<u8>,
 }
@@ -71,12 +59,12 @@ impl AdventOfCode for Puzzle {
             jump_distance_at(dist, &mut dists);
             dists.sort_by_cached_key(|(_, n)| Reverse(*n));
             for (a, n) in dists.iter() {
-                if let Some(e) = actions.get_mut(a) {
-                    if *e > 0 {
-                        dist += *n;
-                        *e -= 1;
-                        break;
-                    }
+                if let Some(e) = actions.get_mut(a)
+                    && *e > 0
+                {
+                    dist += *n;
+                    *e -= 1;
+                    break;
                 }
             }
         }
