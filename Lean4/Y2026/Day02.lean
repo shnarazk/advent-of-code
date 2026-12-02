@@ -1,41 +1,88 @@
 module
 
 public import Itertools
-public meta import Itertools
 public import WinnowParsers
 public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
-public import «AoC».Combinator
--- public import «AoC».Vec
 
 namespace Y2026.Day02
 
 open Std
 
-/-- The input data. -/
-structure Input where
+inductive Color where
+  | R
+  | O
+  | Y
+  | G
+  | B
+  | V
 deriving BEq, Hashable, Repr
 
-instance : ToString Input where toString _ := s!""
+instance : ToString Color where
+toString c := match c with
+  | .R => "r"
+  | .O => "o"
+  | .Y => "y"
+  | .G => "g"
+  | .B => "b"
+  | .V => "v"
+
+#guard Color.R == Color.R
+
+instance : Coe Color Nat where
+coe c := match c with
+  | .R => 0
+  | .O => 1
+  | .Y => 2
+  | .G => 3
+  | .B => 4
+  | .V => 5
+
+#guard (↑ Color.G : Nat) == 3
+
+instance : Coe Char Color where
+coe c := match c with
+  | 'r' => .R
+  | 'o' => .O
+  | 'y' => .Y
+  | 'g' => .G
+  | 'b' => .B
+  | 'v' => .V
+  | _ => .R
+
+#guard (↑ 'g' : Color) == Color.G
+
+abbrev Input := Array Color
+
+def jumpDistance (c : Color) (pos : Nat) : Nat :=
+  let m : Nat := pos % 6
+  let i : Nat := ↑ c
+  if m < i then i - m else 6 + i - m
+
+#guard jumpDistance Color.G 3 == 6
 
 namespace parser
 
 open WinnowParsers
-open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
   where
-    parser : Parser Input := return Input.mk
+    parser : Parser Input := do
+      (·.chars.map (fun (c : Char) ↦ (↑ c : Color)) |>.toArray) <$> alphabets
 
-#guard AoCParser.parse number "123" == some 123
+#guard parse "rgb" == some #[.R, .G, .B]
 
 end parser
 
 namespace Part1
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (input : Input) : Nat := Id.run do
+  let mut dist : Nat := 0
+  for c in input do
+    dist := dist + jumpDistance c dist
+  return dist
 
 end Part1
 
@@ -45,9 +92,6 @@ def solve (_ : Input) : Nat := Id.run do 0
 
 end Part2
 
-public def solve := AocProblem.config 2026 02
-  ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
-  Part1.solve
-  Part2.solve
+public def solve := AocProblem.config 2026 02 parser.parse Part1.solve Part2.solve
 
 end Y2026.Day02
