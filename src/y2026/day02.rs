@@ -1,8 +1,5 @@
 //! <https://adventofcode.com/2026/day/2>
-use {
-    crate::framework::{AdventOfCode, ParseError, aoc},
-    std::cmp::Reverse,
-};
+use crate::framework::{AdventOfCode, ParseError, aoc};
 
 const COLOR: [u8; 6] = *b"roygbv";
 
@@ -27,11 +24,14 @@ fn jump_dist(c: u8, pos: usize) -> usize {
     if m < i { i - m } else { 6 + i - m }
 }
 
-fn jump_distance_at(pos: usize, buffer: &mut [(usize, usize); 6]) {
-    for (i, c) in COLOR.iter().enumerate() {
-        buffer[i] = (i, jump_dist(*c, pos));
-    }
-}
+const JUMP_TABLE: [[(usize, usize); 6]; 6] = [
+    [(0, 6), (5, 5), (4, 4), (3, 3), (2, 2), (1, 1)],
+    [(1, 6), (0, 5), (5, 4), (4, 3), (3, 2), (2, 1)],
+    [(2, 6), (1, 5), (0, 4), (5, 3), (4, 2), (3, 1)],
+    [(3, 6), (2, 5), (1, 4), (0, 3), (5, 2), (4, 1)],
+    [(4, 6), (3, 5), (2, 4), (1, 3), (0, 2), (5, 1)],
+    [(5, 6), (4, 5), (3, 4), (2, 3), (1, 2), (0, 1)],
+];
 
 #[aoc(2026, 2)]
 impl AdventOfCode for Puzzle {
@@ -50,21 +50,10 @@ impl AdventOfCode for Puzzle {
         let mut dist = 0;
         let mut actions: [usize; 6] = [0; 6];
         for c in self.program.iter() {
-            actions[match *c {
-                b'r' => 0,
-                b'o' => 1,
-                b'y' => 2,
-                b'g' => 3,
-                b'b' => 4,
-                b'v' => 5,
-                _ => unreachable!(),
-            }] += 1;
+            actions[COLOR.iter().position(|a| *a == *c).unwrap()] += 1;
         }
-        let mut dists: [(usize, usize); 6] = [(0, 0); 6];
         while actions.iter().any(|c| *c > 0) {
-            jump_distance_at(dist, &mut dists);
-            dists.sort_by_cached_key(|(_, n)| Reverse(*n));
-            for (i, n) in dists.iter() {
+            for (i, n) in JUMP_TABLE[dist % 6].iter() {
                 if actions[*i] > 0 {
                     dist += *n;
                     actions[*i] -= 1;
