@@ -80,15 +80,28 @@ namespace Part1
 
 def solve (input : Input) : Nat := Id.run do
   let mut dist : Nat := 0
-  for c in input do
-    dist := dist + jumpDistance c dist
+  for c in input do dist := dist + jumpDistance c dist
   return dist
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def jumpTable (pos : Nat) : Array (Nat × Nat) :=
+  #[.R, .O, .Y, .G, .B, .V].map (fun (c : Color) ↦ ((↑ c : Nat), jumpDistance c pos))
+
+def solve (input : Input) : Nat := Id.run do
+  let mut actions : Vector Nat 6 :=  #v[0, 0, 0, 0, 0, 0]
+  for c in input do actions := actions.modify (↑ c) (· + 1)
+  let mut dist : Nat := 0
+  while actions.any (· > 0) do
+    let v := jumpTable dist |>.qsort (·.snd > ·.snd)
+    for (a, d) in v do
+      if actions[a]! > 0 then
+        actions := actions.modify a (· - 1)
+        dist := dist + d
+        break
+  dist
 
 end Part2
 
