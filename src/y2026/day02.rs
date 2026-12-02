@@ -1,8 +1,7 @@
 //! <https://adventofcode.com/2026/day/2>
 use {
     crate::framework::{AdventOfCode, ParseError, aoc},
-    rustc_data_structures::fx::FxHasher,
-    std::{cmp::Reverse, collections::HashMap, hash::BuildHasherDefault},
+    std::cmp::Reverse,
 };
 
 const COLOR: [u8; 6] = *b"roygbv";
@@ -28,9 +27,9 @@ fn jump_dist(c: u8, pos: usize) -> usize {
     if m < i { i - m } else { 6 + i - m }
 }
 
-fn jump_distance_at(pos: usize, buffer: &mut [(u8, usize); 6]) {
+fn jump_distance_at(pos: usize, buffer: &mut [(usize, usize); 6]) {
     for (i, c) in COLOR.iter().enumerate() {
-        buffer[i] = (*c, jump_dist(*c, pos));
+        buffer[i] = (i, jump_dist(*c, pos));
     }
 }
 
@@ -49,21 +48,26 @@ impl AdventOfCode for Puzzle {
     }
     fn part2(&mut self) -> Self::Output1 {
         let mut dist = 0;
-        let mut actions: HashMap<u8, usize> = HashMap::new();
-        HashMap::<usize, usize, BuildHasherDefault<FxHasher>>::default();
-        for a in self.program.iter() {
-            *actions.entry(*a).or_default() += 1;
+        let mut actions: [usize; 6] = [0; 6];
+        for c in self.program.iter() {
+            actions[match *c {
+                b'r' => 0,
+                b'o' => 1,
+                b'y' => 2,
+                b'g' => 3,
+                b'b' => 4,
+                b'v' => 5,
+                _ => unreachable!(),
+            }] += 1;
         }
-        let mut dists: [(u8, usize); 6] = [(0, 0); 6];
-        while actions.values().any(|c| *c > 0) {
+        let mut dists: [(usize, usize); 6] = [(0, 0); 6];
+        while actions.iter().any(|c| *c > 0) {
             jump_distance_at(dist, &mut dists);
             dists.sort_by_cached_key(|(_, n)| Reverse(*n));
-            for (a, n) in dists.iter() {
-                if let Some(e) = actions.get_mut(a)
-                    && *e > 0
-                {
+            for (i, n) in dists.iter() {
+                if actions[*i] > 0 {
                     dist += *n;
-                    *e -= 1;
+                    actions[*i] -= 1;
                     break;
                 }
             }
