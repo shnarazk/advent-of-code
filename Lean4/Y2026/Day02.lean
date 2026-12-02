@@ -87,16 +87,23 @@ end Part1
 
 namespace Part2
 
+/- By observation, you will find the pattern on the sequence -/
 def jumpTable (pos : Nat) : Array (Nat × Nat) :=
-  #[.R, .O, .Y, .G, .B, .V].map (fun (c : Color) ↦ ((↑ c : Nat), jumpDistance c pos))
+  match pos % 6 with
+    | 0 => #[(0, 6), (5, 5), (4, 4), (3, 3), (2, 2), (1, 1)]
+    | 1 => #[(1, 6), (0, 5), (5, 4), (4, 3), (3, 2), (2, 1)]
+    | 2 => #[(2, 6), (1, 5), (0, 4), (5, 3), (4, 2), (3, 1)]
+    | 3 => #[(3, 6), (2, 5), (1, 4), (0, 3), (5, 2), (4, 1)]
+    | 4 => #[(4, 6), (3, 5), (2, 4), (1, 3), (0, 2), (5, 1)]
+    | 5 => #[(5, 6), (4, 5), (3, 4), (2, 3), (1, 2), (0, 1)]
+    | _ => #[]
 
 def solve (input : Input) : Nat := Id.run do
   let mut actions : Vector Nat 6 :=  #v[0, 0, 0, 0, 0, 0]
   for c in input do actions := actions.modify (↑ c) (· + 1)
   let mut dist : Nat := 0
   while actions.any (· > 0) do
-    let v := jumpTable dist |>.qsort (·.snd > ·.snd)
-    for (a, d) in v do
+    for (a, d) in jumpTable dist do
       if actions[a]! > 0 then
         actions := actions.modify a (· - 1)
         dist := dist + d
