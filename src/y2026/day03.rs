@@ -1,24 +1,10 @@
 //! <https://adventofcode.com/2026/day/3>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
 use {
-    crate::{
-        framework::{AdventOfCode, ParseError, aoc},
-        // geometric::{Dim2, NeighborIter},
-    },
-    // rayon::prelude::*,
-    rustc_data_structures::fx::{FxHashMap, FxHasher},
-    serde::Serialize,
-    std::{
-        cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap, HashSet},
-        hash::BuildHasherDefault,
-        mem::swap,
-    },
+    crate::framework::{AdventOfCode, ParseError, aoc},
+    std::collections::HashSet,
 };
 
-#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Debug, Default)]
 pub struct Puzzle {
     grid: Vec<Vec<bool>>,
 }
@@ -37,14 +23,11 @@ impl Puzzle {
 }
 
 mod parser {
-    use {
-        crate::parser::parse_usize,
-        winnow::{
-            ModalResult, Parser,
-            ascii::{alpha1, newline, space1},
-            combinator::{alt, repeat, separated, seq},
-            token::one_of,
-        },
+    use winnow::{
+        ModalResult, Parser,
+        ascii::newline,
+        combinator::{repeat, separated},
+        token::one_of,
     };
 
     fn parse_line(s: &mut &str) -> ModalResult<Vec<bool>> {
@@ -109,7 +92,7 @@ impl AdventOfCode for Puzzle {
                 let p2 = (p0.0 + a.0, p0.1 + a.1);
                 let p3 = (p1.0 + a.0, p1.1 + a.1);
                 if grid.contains(&p2) && grid.contains(&p3) {
-                    let mut l = [p0.clone(), p1.clone(), p2, p3];
+                    let mut l = [*p0, *p1, p2, p3];
                     l.sort();
                     found.insert(l);
                     // count += 1;
