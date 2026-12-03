@@ -70,8 +70,7 @@ impl AdventOfCode for Puzzle {
     }
     fn part2(&mut self) -> Self::Output2 {
         let mut grid: HashSet<(isize, isize)> = HashSet::new();
-        let mut found: HashSet<[(isize, isize); 4]> = HashSet::new();
-        // let mut count: usize = 0;
+        let mut count: usize = 0;
         for (i, l) in self.grid.iter().enumerate() {
             for (j, b) in l.iter().enumerate() {
                 if *b {
@@ -88,18 +87,16 @@ impl AdventOfCode for Puzzle {
                 if !(v.0 >= 0 && v.1 >= 0) {
                     continue;
                 }
-                let a = (-v.1, v.0);
-                let p2 = (p0.0 + a.0, p0.1 + a.1);
-                let p3 = (p1.0 + a.0, p1.1 + a.1);
+                if v.0 == 0 && v.1 != 0 {
+                    continue;
+                }
+                let p2 = (p0.0 - v.1, p0.1 + v.0);
+                let p3 = (p1.0 - v.1, p1.1 + v.0);
                 if grid.contains(&p2) && grid.contains(&p3) {
-                    let mut l = [*p0, *p1, p2, p3];
-                    l.sort();
-                    found.insert(l);
-                    // count += 1;
+                    count += 1;
                 }
             }
         }
-        found.len()
-        // count
+        count
     }
 }
