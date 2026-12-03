@@ -1,16 +1,5 @@
-USING: combinators.short-circuit ;
 USING:
-  arrays
-  ! accessors
-  combinators
-  io
-  kernel
-  math
-  ! math.parser
-  prettyprint
-  sequences
-  splitting
-  ! unicode
+  arrays combinators io kernel math prettyprint sequences splitting
   aoc.lib.parser
 ;
 IN: aoc.y2026.day02
@@ -59,13 +48,13 @@ IN: aoc.y2026.day02
 ;
 
 : update ( counts table -- actions' jump )
-  1 cut -rot first2  ! ( -- remaining-table counts n dist )
-  -rot 2dup swap nth ! ( -- remaining-table dist counts n count )
+  1 cut -rot first first2  ! ( -- remaining-table counts n dist )
+  -rot 2dup swap nth       ! ( -- remaining-table dist counts n count )
+  [ drop nip swap update ]
   [
-    1 - swap pick set-nth ! ( -- remaining-table dist counts' )
-    spin drop             ! ( -- counts' dist )
+    1 - swap pick set-nth  ! ( -- remaining-table dist counts' )
+    spin drop              ! ( -- counts' dist )
   ]
-  [ 2drop nip swap update ]
   if-zero
 ; recursive
 
