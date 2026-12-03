@@ -44,7 +44,23 @@ IN: aoc.y2026.day02
   reduce
 ;
 
-: part2 ( data -- number ) drop 2 ;
+! `inc-at` for array
+: ++at ( nth sequence -- )
+  2dup nth 1 + -rot set-nth
+;
+
+: part2 ( data -- number )
+  ! make occurrence table
+  { 0 0 0 0 0 0 } over [ over ++at ] each
+  0 swap 2array
+  [ drop
+    dup first
+    drop
+  ]
+  reduce
+  ...
+  1
+;
 
 PRIVATE>
 

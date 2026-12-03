@@ -8,3 +8,5 @@ IN: aoc.y2026.day02
 { 3 } [ CHAR: g >order ] unit-test
 
 { 5 } [ 3 4 distance ] unit-test
+
+{ { 1 4 2 } } [ { 1 3 2 } 1 over ++at ] unit-test
