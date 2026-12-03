@@ -7,27 +7,29 @@ public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
 public import «AoC».Combinator
--- public import «AoC».Vec
 
 namespace Y2026.Day03
 
 open Std
 
-/-- The input data. -/
-structure Input where
-deriving BEq, Hashable, Repr
+abbrev Input := HashSet (Int × Int)
 
-instance : ToString Input where toString _ := s!""
+def Input.new (a : Array (Array Bool)) : Input := Id.run do
+  let mut hs : HashSet (Int × Int) := HashSet.emptyWithCapacity 100
+  for (l, i) in a.zipIdx do
+    for (b, j) in l.zipIdx do
+      if b then
+        hs := hs.insert (↑ i, ↑ j)
+  hs
 
 namespace parser
 
 open WinnowParsers
-open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
-def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := return Input.mk
+def parse_line : Parser (Array Bool) := do repeated ((· == '#') <$> (pchar '.' <|> pchar '#'))
+
+def parse : String → Option Input := AoCParser.parse (Input.new <$> separated parse_line eol)
 
 #guard AoCParser.parse number "123" == some 123
 
@@ -35,18 +37,31 @@ end parser
 
 namespace Part1
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (table : Input) : Nat := Id.run do
+  let mut count : Nat := 0
+  for p0 in table do
+    for p1 in table do
+      if p0 == p1 then continue
+      if !(p0.fst < p1.fst && p0.snd < p1.snd) then continue
+      let v := (p1.fst - p0.fst, p1.snd - p0.snd)
+      if v.fst != v.snd then continue
+      let p2 := (p0.fst, p0.snd + v.fst)
+      let p3 := (p1.fst, p1.snd - v.fst)
+      if table.contains p2 && table.contains p3 then
+        count := count + 1
+  count
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (i : Input) : Nat := Id.run do
+  dbg s!"table size: {i.size}" 0
 
 end Part2
 
 public def solve := AocProblem.config 2026 03
-  ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
+  parser.parse
   Part1.solve
   Part2.solve
 
