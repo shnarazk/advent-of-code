@@ -56,8 +56,7 @@ def solve (table : Input) : Nat := Id.run do
       if !(v.fst ≥ 0 && v.snd ≥ 0) || (v.fst == 0 && v.snd != 0) then continue
       let p2 := (p0.fst - v.snd, p0.snd + v.fst)
       let p3 := (p1.fst - v.snd, p1.snd + v.fst)
-      if table.contains p2 && table.contains p3 then
-        count := count + 1
+      if table.contains p2 && table.contains p3 then count := count + 1
   count
 
 end Part2
