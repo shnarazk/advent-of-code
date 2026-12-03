@@ -9,6 +9,15 @@ USING:
   aoc.y2026.day01
   aoc.y2026.day02
   aoc.y2026.day03
+  aoc.y2026.day04
+  aoc.y2026.day05
+  aoc.y2026.day06
+  aoc.y2026.day07
+  aoc.y2026.day08
+  aoc.y2026.day09
+  aoc.y2026.day10
+  aoc.y2026.day11
+  aoc.y2026.day12
   ! aoc.y2025.day01
   ! aoc.y2025.day02
   ! aoc.y2025.day03
@@ -20,6 +29,7 @@ USING:
   ! aoc.y2025.day09
   ! aoc.y2025.day10
   ! aoc.y2025.day11
+  ! aoc.y2025.day12
   ! aoc.y2024.day01
   ! aoc.y2024.day02
   ! aoc.y2024.day03
@@ -116,6 +126,15 @@ TUPLE: config year day alt ;
     { { 2026 1 } [ y2026day01 ] }
     { { 2026 2 } [ y2026day02 ] }
     { { 2026 3 } [ y2026day03 ] }
+    { { 2026 4 } [ y2026day04 ] }
+    { { 2026 5 } [ y2026day05 ] }
+    { { 2026 6 } [ y2026day06 ] }
+    { { 2026 7 } [ y2026day07 ] }
+    { { 2026 8 } [ y2026day08 ] }
+    { { 2026 9 } [ y2026day09 ] }
+    { { 2026 10 } [ y2026day10 ] }
+    { { 2026 11 } [ y2026day11 ] }
+    { { 2026 12 } [ y2026day12 ] }
     ! { { 2025 1 } [ y2025day01 ] }
     ! { { 2025 2 } [ y2025day02 ] }
     ! { { 2025 3 } [ y2025day03 ] }
@@ -127,6 +146,7 @@ TUPLE: config year day alt ;
     ! { { 2025 9 } [ y2025day09 ] }
     ! { { 2025 10 } [ y2025day10 ] }
     ! { { 2025 11 } [ y2025day11 ] }
+    ! { { 2025 12 } [ y2025day12 ] }
     ! { { 2024 1 } [ y2024day01 ] }
     ! { { 2024 2 } [ y2024day02 ] }
     ! { { 2024 3 } [ y2024day03 ] }
