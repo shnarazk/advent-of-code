@@ -45,21 +45,43 @@ IN: aoc.y2026.day02
 ;
 
 ! `inc-at` for array
-: ++at ( nth sequence -- )
-  2dup nth 1 + -rot set-nth
+: ++at ( nth sequence -- ) 2dup nth 1 + -rot set-nth ;
+
+: jump-table ( -- table-of-table )
+  {
+    { { 0 6 } { 5 5 } { 4 4 } { 3 3 } { 2 2 } { 1 1 } }
+    { { 1 6 } { 0 5 } { 5 4 } { 4 3 } { 3 2 } { 2 1 } }
+    { { 2 6 } { 1 5 } { 0 4 } { 5 3 } { 4 2 } { 3 1 } }
+    { { 3 6 } { 2 5 } { 1 4 } { 0 3 } { 5 2 } { 4 1 } }
+    { { 4 6 } { 3 5 } { 2 4 } { 1 3 } { 0 2 } { 5 1 } }
+    { { 5 6 } { 4 5 } { 3 4 } { 2 3 } { 1 2 } { 0 1 } }
+  }
 ;
+
+: update ( counts table -- actions' jump )
+  1 cut -rot first2  ! ( -- remaining-table counts n dist )
+  -rot 2dup swap nth ! ( -- remaining-table dist counts n count )
+  [
+    1 - swap pick set-nth ! ( -- remaining-table dist counts' )
+    spin drop             ! ( -- counts' dist )
+  ]
+  [ 2drop nip swap update ]
+  if-zero
+; recursive
 
 : part2 ( data -- number )
   ! make occurrence table
   { 0 0 0 0 0 0 } over [ over ++at ] each
   0 swap 2array
-  [ drop
-    dup first
-    drop
+  [ drop               ! ( -- { dist actions } )
+    first2 over 6 mod  ! ( -- dist actions dist%6 )
+    jump-table nth     ! ( -- dist actions table )
+    update             ! ( -- dist actions' jump )
+    rot + swap         ! ( -- dist' actions' )
+    2array
   ]
   reduce
-  ...
-  1
+  first
 ;
 
 PRIVATE>
