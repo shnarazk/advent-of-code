@@ -121,7 +121,7 @@ where
                     } else if c1 == &format!("{o1:?}") {
                         " ✅"
                     } else {
-                        " ❎"
+                        " ❌"
                     }
                 };
                 let m2 = {
@@ -130,7 +130,7 @@ where
                     } else if c2 == &format!("{o2:?}") {
                         " ✅"
                     } else {
-                        " ❎"
+                        " ❌"
                     }
                 };
                 write!(f, "Answers: {o1:?}{m1}, {o2:?}{m2} ({t:.1} msec.)")
@@ -142,7 +142,7 @@ where
                     } else if c == &format!("{o:?}") {
                         " ✅"
                     } else {
-                        " ❎"
+                        " ❌"
                     }
                 };
                 write!(f, "Part1: {o:?}{m}")
@@ -154,7 +154,7 @@ where
                     } else if c == &format!("{o:?}") {
                         "✅"
                     } else {
-                        "❎"
+                        "❌"
                     }
                 };
                 write!(f, "Part2: {o:?}{m}")
