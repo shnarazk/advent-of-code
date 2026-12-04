@@ -30,8 +30,7 @@ impl TryFrom<char> for Color {
 }
 
 fn evaluate(v: &[Color]) -> usize {
-    let len: usize = v.len();
-    'shift: for size in 1_usize..=len {
+    'shift: for size in 1_usize..=v.len() {
         let mut p: Vec<Color> = vec![Color::default(); size];
         for (i, c) in v.iter().enumerate() {
             if *c == Color::default() {
