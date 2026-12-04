@@ -1,22 +1,46 @@
 USING:
   arrays
   ! accessors
+  assocs
   combinators
+  combinators.short-circuit.smart
   io
   kernel
   math
-  ! math.parser
   prettyprint
   sequences
   splitting
-  ! unicode
   aoc.lib.parser
 ;
 IN: aoc.y2026.day03
 
 <PRIVATE
 
-: part1 ( sorted-list -- number ) drop 1 ;
+:: part1 ( sorted-list -- number )
+  sorted-list
+  [ sorted-list
+    [                   ! ( p0 p1 -- )
+      2dup
+      { [ = ] [ [ first ] bi@ >= ] [ [ second ] bi@ >= ] } ||
+      [ drop f ]
+      [| p0 p1 |
+        [let
+          p1 p0 [ first ] bi@ - p1 p0 [ second ] bi@ - 2array :> v
+          p0 first2 v first + 2array :> p2
+          p1 first2 v first - 2array :> p3
+          { [ v first2 = ]
+            [ sorted-list [ p2 = ] find drop ]
+            [ sorted-list [ p3 = ] find drop ]
+          } &&
+          p0 swap ] ] if
+    ]
+    map
+    nip
+  ]
+  map
+  [ [ ] filter length ] map sum
+;
+
 : part2 ( sorted-list -- number ) drop 1 ;
 
 PRIVATE>
@@ -27,7 +51,7 @@ PRIVATE>
   [ first2 [ second ] filter 2array ] map
   [ second empty? ] reject
   [ first2 swap '[ _ [ first ] dip 2array ] map ] map { } join
-  dup ...
+  ! dup ...
   [ part1 ] [ part2 ] bi
   2array
 ;
