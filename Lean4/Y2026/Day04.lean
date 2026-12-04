@@ -19,26 +19,21 @@ inductive Color where
   | G
   | B
   | V
-deriving BEq, Hashable, Repr
+deriving BEq, Repr
 
 instance : Inhabited Color where
   default := Color.X
 
 def evaluate (v : Array Color) : Nat := Id.run do
   for size in 1...v.size do
-    let mut shift : Bool := false
+    let mut found : Bool := true
     let mut p : Array Color := Array.replicate size Color.X
     for (c, i) in v.zipIdx do
-      if c == Color.X then
-        continue
-      if p[i % size]! == c then
-        continue
-      if p[i % size]! == Color.X then
-        p := p.set! (i % size) c
-        continue
-      shift := true
+      if c == Color.X || p[i % size]! == c then continue
+      if p[i % size]! == Color.X then p := p.set! (i % size) c ; continue
+      found := false
       break
-    if !shift then return size
+    if found then return size
   0
 
 abbrev Input := Array (Array Color)
