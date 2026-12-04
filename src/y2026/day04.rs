@@ -23,7 +23,8 @@ impl TryFrom<char> for Color {
             'g' => Ok(Color::G),
             'b' => Ok(Color::B),
             'v' => Ok(Color::V),
-            _ => Ok(Color::X),
+            '?' => Ok(Color::X),
+            _ => Err(()),
         }
     }
 }
