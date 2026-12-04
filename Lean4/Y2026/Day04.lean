@@ -25,7 +25,7 @@ instance : Inhabited Color where
   default := Color.X
 
 def evaluate (v : Array Color) : Nat := Id.run do
-  for size in 1...v.size do
+  for size in 1...=v.size do
     let mut found : Bool := true
     let mut p : Array Color := Array.replicate size Color.X
     for (c, i) in v.zipIdx do
