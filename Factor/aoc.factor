@@ -165,7 +165,7 @@ TUPLE: config year day alt ;
     [ unparse
       over "" =
       [ nip ]
-      [ swap over = "✅" "❎" ? "%s %s" sprintf ]
+      [ swap over = "✅" "❌" ? "%s %s" sprintf ]
       if ]
     2map
     first2 ]
