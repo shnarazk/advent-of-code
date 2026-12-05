@@ -1,12 +1,10 @@
 module
 
 public import Itertools
-public meta import Itertools
 public import WinnowParsers
 public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
-public import «AoC».Combinator
 
 namespace Y2026.Day05
 
@@ -21,14 +19,31 @@ inductive Op where
   | Bksp
 deriving BEq, Hashable, Repr
 
-def Op.exec (op : Op) (reg : Nat) :=
+def Op.exec (op : Op) (reg : Nat) := Id.run do
   match op with
-    | A n => n
-    | M n => n
-    | D n => n
-    | T f t => f + t
-    | Oct => reg
-    | Bksp => reg
+    | A n => return s!"{reg}{n}".toNat!
+    | M n => return reg * n
+    | D n => return reg / n
+    | T f t =>
+      let rep := s!"{reg}"
+      let f := s!"{f}".chars.toArray[0]!
+      let t := s!"{t}".chars.toArray[0]!
+      let r := rep.chars
+        |>.map (fun c ↦ if c == f then t else c)
+        |>.joinString
+        |>.toNat!
+      return r
+    | Oct =>
+      let mut n := reg
+      let mut res := 0
+      let mut d := 1
+      while n > 0 do
+        let n' := n % 8
+        res := res + n' * d
+        d := d * 10
+        n := n / 8
+      return res
+    | Bksp => return reg / 10
 
 abbrev Input := Array Op
 
@@ -73,6 +88,7 @@ def expand (ops : Array Op) (level init : Nat) (set : HashSet Nat)
   for op in ops do
     let val := op.exec init
     set := set.insert val
+    set := expand ops (level + 1) val set
   set
 
 def solve (exp : Input) : Nat := Id.run do
@@ -84,7 +100,20 @@ end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+partial def expand (ops : Array Op) (init : Nat) (set : HashSet Nat)
+    : HashSet Nat := Id.run do
+  let mut set := set
+  for op in ops do
+    let val := op.exec init
+    if val > 9999 || set.contains val then continue
+    set := set.insert val
+    set := expand ops val set
+  set
+
+def solve (exp : Input) : Nat := Id.run do
+  let mut set : HashSet Nat := HashSet.emptyWithCapacity 1000
+  set := expand exp 0 set
+  set.iter.sum
 
 end Part2
 
