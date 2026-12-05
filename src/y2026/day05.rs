@@ -12,19 +12,72 @@ use {
     serde::Serialize,
     std::{
         cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap},
+        collections::{BinaryHeap, HashMap, HashSet},
         hash::BuildHasherDefault,
         mem::swap,
     },
 };
 
-#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Op {
+    A(usize),
+    M(usize),
+    D(usize),
+    T(usize, usize),
+    OCT,
+    BKSP,
+}
+
+impl Op {
+    fn exec(&self, reg: usize) -> usize {
+        match self {
+            Op::A(n) => {
+                let digits = n.ilog10() + 1;
+                reg * 10_usize.pow(digits) + n
+            }
+            Op::M(n) => reg * n,
+            Op::D(n) => reg / n,
+            Op::T(from, to) => {
+                let str = reg.to_string();
+                let f = from.to_string().chars().next().unwrap();
+                let t = to.to_string().chars().next().unwrap();
+                str.chars()
+                    .map(|c| if c == f { t } else { c })
+                    .collect::<String>()
+                    .parse::<usize>()
+                    .unwrap()
+            }
+            Op::OCT => {
+                let mut val = reg;
+                let mut ret = 0;
+                let mut d = 1;
+                while val > 0 {
+                    let l = val % 8;
+                    ret += l * d;
+                    d *= 10;
+                    val /= 8;
+                }
+                ret
+            }
+            Op::BKSP => {
+                if reg < 10 {
+                    0
+                } else {
+                    reg / 10
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Puzzle {
-    line: Vec<()>,
+    line: Vec<Op>,
 }
 
 mod parser {
     use {
+        super::Op,
         crate::parser::parse_usize,
         winnow::{
             ModalResult, Parser,
@@ -34,11 +87,37 @@ mod parser {
         },
     };
 
-    fn parse_line(s: &mut &str) -> ModalResult<()> {
-        ().parse_next(s)
+    fn parse_a(s: &mut &str) -> ModalResult<Op> {
+        seq!(_: "[", parse_usize, _:"]")
+            .map(|(n,)| Op::A(n))
+            .parse_next(s)
     }
-    pub fn parse(s: &mut &str) -> ModalResult<Vec<()>> {
-        separated(1.., parse_line, newline).parse_next(s)
+    fn parse_m(s: &mut &str) -> ModalResult<Op> {
+        seq!(_: "[*", parse_usize, _:"]")
+            .map(|(n,)| Op::M(n))
+            .parse_next(s)
+    }
+    fn parse_d(s: &mut &str) -> ModalResult<Op> {
+        seq!(_: "[/", parse_usize, _:"]")
+            .map(|(n,)| Op::D(n))
+            .parse_next(s)
+    }
+    fn parse_t(s: &mut &str) -> ModalResult<Op> {
+        seq!(_: "[", parse_usize, _:"->", parse_usize, _:"]")
+            .map(|(a, b)| Op::T(a, b))
+            .parse_next(s)
+    }
+    fn parse_oct(s: &mut &str) -> ModalResult<Op> {
+        seq!(_: "[oct]").map(|_| Op::OCT).parse_next(s)
+    }
+    fn parse_bksp(s: &mut &str) -> ModalResult<Op> {
+        seq!(_: "[bksp]").map(|_| Op::BKSP).parse_next(s)
+    }
+    fn parse_op(s: &mut &str) -> ModalResult<Op> {
+        alt((parse_a, parse_m, parse_d, parse_t, parse_oct, parse_bksp)).parse_next(s)
+    }
+    pub fn parse(s: &mut &str) -> ModalResult<Vec<Op>> {
+        separated(1.., parse_op, space1).parse_next(s)
     }
 }
 
@@ -46,13 +125,27 @@ mod parser {
 impl AdventOfCode for Puzzle {
     fn prepare(&mut self, mut input: &str) -> Result<(), ParseError> {
         self.line = parser::parse(&mut input)?;
+        // dbg!(&self.line);
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
-        1
+        let mut results: HashSet<usize> = HashSet::new();
+        expands(0, 0, &self.line, &mut results);
+        results.iter().sum()
     }
     fn part2(&mut self) -> Self::Output2 {
         // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
         2
+    }
+}
+
+fn expands(level: usize, val: usize, list: &[Op], result: &mut HashSet<usize>) {
+    if level == 3 {
+        return;
+    }
+    for op in list.iter() {
+        let v = op.exec(val);
+        result.insert(v);
+        expands(level + 1, v, list, result);
     }
 }
