@@ -1,3 +1,4 @@
+USING: sequences ;
 USING:
   arrays assocs combinators io kernel
   math math.parser prettyprint sequences sorting splitting
@@ -7,8 +8,8 @@ IN: aoc.y2026.day01
 
 <PRIVATE
 
-: part1 ( data -- number ) 3 head [ first ] map product ;
-: part2 ( data -- number ) 3 tail [ first ] map product ;
+: part1 ( data -- number ) 3 tail* [ first ] map product ;
+: part2 ( data -- number ) 3 head [ first ] map product ;
 
 PRIVATE>
 
@@ -17,7 +18,7 @@ PRIVATE>
   H{ } swap
   [ over inc-at ] each
   >alist
-  [ first ] sort-by
+  [ second ] sort-by
   [ part1 ] [ part2 ] bi
   2array
 ;
