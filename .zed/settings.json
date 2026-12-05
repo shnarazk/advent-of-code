@@ -4,7 +4,8 @@
     "**/.direnv",
     "**/.git",
     "**/target",
-    "**/.DS_Store"
+    "**/.DS_Store",
+    "**/archived"
   ],
   "lsp": {
     "rust-analyzer": {
@@ -15,14 +16,10 @@
             "target",
             "data",
             "misc",
-            "BQN",
+            "archived",
             "Factor",
-            "Julia",
             "Lean4",
-            "Ocaml5-AoC",
-            "Pharo",
             "Swift",
-            "Uiua-0.7",
           ]
         }
       }
