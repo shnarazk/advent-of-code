@@ -12,7 +12,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 ## 2026
 
 * [calendar](https://adventofcode.com/2026)
-* [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2026/README.md)
+* [execution times](https://github.com/shnarazk/advent-of-code/blob/main/src/y2026/README.md)
 
 ## 2025
 

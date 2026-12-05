@@ -1,10 +1,10 @@
 # 2026 Benchmark
 
 - Apple Silicon M3
-- rustc-1.100
-- Lean4 v4.37.0-rc2
+- Rust 1.100.1
+- Lean4 4.37.0-rc2
 - Factor 102
-- elapsed time unit is `msec`
+- time unit is `msec`
 - Data loading and parsing time is not included in the elapsed times in Rust
 - `^` for using a worse algorithm
 
