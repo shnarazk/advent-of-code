@@ -7,7 +7,6 @@ use {
         framework::{AdventOfCode, ParseError, aoc},
         // geometric::{Dim2, NeighborIter},
     },
-    // rayon::prelude::*,
     rustc_data_structures::fx::{FxHashMap, FxHasher},
     serde::Serialize,
     std::{
@@ -125,27 +124,38 @@ mod parser {
 impl AdventOfCode for Puzzle {
     fn prepare(&mut self, mut input: &str) -> Result<(), ParseError> {
         self.line = parser::parse(&mut input)?;
-        // dbg!(&self.line);
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
         let mut results: HashSet<usize> = HashSet::new();
-        expands(0, 0, &self.line, &mut results);
+        expands1(0, 0, &self.line, &mut results);
         results.iter().sum()
     }
     fn part2(&mut self) -> Self::Output2 {
-        // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
-        2
+        let mut results: HashSet<usize> = HashSet::new();
+        expands2(0, 0, &self.line, &mut results);
+        results.iter().sum()
     }
 }
 
-fn expands(level: usize, val: usize, list: &[Op], result: &mut HashSet<usize>) {
+fn expands1(level: usize, val: usize, list: &[Op], result: &mut HashSet<usize>) {
     if level == 3 {
         return;
     }
     for op in list.iter() {
         let v = op.exec(val);
         result.insert(v);
-        expands(level + 1, v, list, result);
+        expands1(level + 1, v, list, result);
+    }
+}
+
+fn expands2(level: usize, val: usize, list: &[Op], result: &mut HashSet<usize>) {
+    for op in list.iter() {
+        let v = op.exec(val);
+        if v > 9999 || result.contains(&v) {
+            continue;
+        }
+        result.insert(v);
+        expands2(level + 1, v, list, result);
     }
 }
