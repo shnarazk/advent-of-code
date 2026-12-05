@@ -1,20 +1,8 @@
 //! <https://adventofcode.com/2026/day/5>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
 use {
-    crate::{
-        framework::{AdventOfCode, ParseError, aoc},
-        // geometric::{Dim2, NeighborIter},
-    },
-    rustc_data_structures::fx::{FxHashMap, FxHasher},
-    serde::Serialize,
-    std::{
-        cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap, HashSet},
-        hash::BuildHasherDefault,
-        mem::swap,
-    },
+    crate::framework::{AdventOfCode, ParseError, aoc},
+    rustc_data_structures::fx::{FxHashSet, FxHasher},
+    std::{collections::HashSet, hash::BuildHasherDefault},
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -23,8 +11,8 @@ enum Op {
     M(usize),
     D(usize),
     T(usize, usize),
-    OCT,
-    BKSP,
+    Oct,
+    Bksp,
 }
 
 impl Op {
@@ -46,7 +34,7 @@ impl Op {
                     .parse::<usize>()
                     .unwrap()
             }
-            Op::OCT => {
+            Op::Oct => {
                 let mut val = reg;
                 let mut ret = 0;
                 let mut d = 1;
@@ -58,7 +46,7 @@ impl Op {
                 }
                 ret
             }
-            Op::BKSP => {
+            Op::Bksp => {
                 if reg < 10 {
                     0
                 } else {
@@ -80,9 +68,8 @@ mod parser {
         crate::parser::parse_usize,
         winnow::{
             ModalResult, Parser,
-            ascii::{alpha1, newline, space1},
-            combinator::{alt, repeat, separated, seq},
-            token::one_of,
+            ascii::space1,
+            combinator::{alt, separated, seq},
         },
     };
 
@@ -107,10 +94,10 @@ mod parser {
             .parse_next(s)
     }
     fn parse_oct(s: &mut &str) -> ModalResult<Op> {
-        seq!(_: "[oct]").map(|_| Op::OCT).parse_next(s)
+        seq!(_: "[oct]").map(|_| Op::Oct).parse_next(s)
     }
     fn parse_bksp(s: &mut &str) -> ModalResult<Op> {
-        seq!(_: "[bksp]").map(|_| Op::BKSP).parse_next(s)
+        seq!(_: "[bksp]").map(|_| Op::Bksp).parse_next(s)
     }
     fn parse_op(s: &mut &str) -> ModalResult<Op> {
         alt((parse_a, parse_m, parse_d, parse_t, parse_oct, parse_bksp)).parse_next(s)
@@ -127,18 +114,20 @@ impl AdventOfCode for Puzzle {
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
-        let mut results: HashSet<usize> = HashSet::new();
+        let mut results: FxHashSet<usize> =
+            HashSet::<usize, BuildHasherDefault<FxHasher>>::default();
         expands1(0, 0, &self.line, &mut results);
         results.iter().sum()
     }
     fn part2(&mut self) -> Self::Output2 {
-        let mut results: HashSet<usize> = HashSet::new();
-        expands2(0, 0, &self.line, &mut results);
+        let mut results: FxHashSet<usize> =
+            HashSet::<usize, BuildHasherDefault<FxHasher>>::default();
+        expands2(0, &self.line, &mut results);
         results.iter().sum()
     }
 }
 
-fn expands1(level: usize, val: usize, list: &[Op], result: &mut HashSet<usize>) {
+fn expands1(level: usize, val: usize, list: &[Op], result: &mut FxHashSet<usize>) {
     if level == 3 {
         return;
     }
@@ -149,13 +138,13 @@ fn expands1(level: usize, val: usize, list: &[Op], result: &mut HashSet<usize>) 
     }
 }
 
-fn expands2(level: usize, val: usize, list: &[Op], result: &mut HashSet<usize>) {
+fn expands2(val: usize, list: &[Op], result: &mut FxHashSet<usize>) {
     for op in list.iter() {
         let v = op.exec(val);
         if v > 9999 || result.contains(&v) {
             continue;
         }
         result.insert(v);
-        expands2(level + 1, v, list, result);
+        expands2(v, list, result);
     }
 }
