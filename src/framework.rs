@@ -386,10 +386,10 @@ pub trait AdventOfCode: fmt::Debug + Clone + Default {
                     color::RESET,
                 );
                 let oracles = Self::load_answers(&config);
-                let solver = Self::build(config.clone()).expect(&parse_error);
                 let beg = Instant::now();
+                let mut solver = Self::build(config.clone()).expect(&parse_error);
                 let ans1 = solver.clone().part1();
-                let ans2 = solver.clone().part2();
+                let ans2 = solver.part2();
                 let end = Instant::now();
                 Answer::Answers(
                     (ans1, oracles.0),
