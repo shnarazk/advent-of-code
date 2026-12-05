@@ -24,16 +24,23 @@ deriving BEq, Repr
 instance : Inhabited Color where
   default := Color.X
 
+/-- Whether `v` folds onto a string of length `size`, with `p` the partial result. -/
+def fits (v : Array Color) (size : Nat) : Bool :=
+  go 0 (Array.replicate size Color.X)
+where
+  go (i : Nat) (p : Array Color) : Bool :=
+    if h : i < v.size then
+      let c := v[i]
+      let j := i % size
+      if c == Color.X || p[j]! == c then go (i + 1) p
+      else if p[j]! == Color.X then go (i + 1) (p.set! j c)
+      else false
+    else true
+  termination_by v.size - i
+
 def evaluate (v : Array Color) : Nat := Id.run do
   for size in 1...=v.size do
-    let mut found : Bool := true
-    let mut p : Array Color := Array.replicate size Color.X
-    for (c, i) in v.zipIdx do
-      if c == Color.X || p[i % size]! == c then continue
-      if p[i % size]! == Color.X then p := p.set! (i % size) c ; continue
-      found := false
-      break
-    if found then return size
+    if fits v size then return size
   0
 
 abbrev Input := Array (Array Color)
