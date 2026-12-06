@@ -1,15 +1,10 @@
 //! <https://adventofcode.com/2026/day/6>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
 use {
     crate::framework::{AdventOfCode, ParseError, aoc_at},
     rustc_data_structures::fx::{FxHashMap, FxHashSet, FxHasher},
     std::{
-        cmp::{Ordering, Reverse},
         collections::{HashMap, HashSet},
         hash::BuildHasherDefault,
-        mem::swap,
     },
 };
 
@@ -72,12 +67,7 @@ impl Puzzle {
 mod parser {
     use {
         crate::parser::parse_usize,
-        winnow::{
-            ModalResult, Parser,
-            ascii::{alpha1, newline, space1},
-            combinator::{alt, repeat, separated, seq},
-            token::one_of,
-        },
+        winnow::{ModalResult, Parser, ascii::newline, combinator::separated, token::one_of},
     };
 
     fn parse_line(s: &mut &str) -> ModalResult<Vec<usize>> {
@@ -164,17 +154,7 @@ impl AdventOfCode for Puzzle {
             nodes = tmp;
         }
         let center_id = *nodes.keys().next().unwrap();
-        let rules: [(isize, isize); 3] = if &self.get_config().alt == &Some("0".to_string()) {
-            [(11, 20), (10, 22), (12, 20)]
-        } else {
-            [(47, 30), (29, 59), (56, 35)]
-        };
-        let target_id: usize = if &self.get_config().alt == &Some("0".to_string()) {
-            7
-        } else {
-            2026
-        };
-        let grid_length: usize = self.nodes.len().isqrt() as usize;
+        let grid_length: usize = self.nodes.len().isqrt();
         let center = (grid_length - 1) / 2;
         dbg!(grid_length);
         let mut mapping: FxHashMap<(usize, usize), usize> =
@@ -327,8 +307,16 @@ impl AdventOfCode for Puzzle {
                 g[*id - 1] = (p.0 as isize, p.1 as isize);
             }
         }
-        dbg!(&g);
-        dbg!(&rules);
+        let rules: [(isize, isize); 3] = if self.get_config().alt == Some("0".to_string()) {
+            [(11, 20), (10, 22), (12, 20)]
+        } else {
+            [(47, 30), (29, 59), (56, 35)]
+        };
+        let target_id: usize = if self.get_config().alt == Some("0".to_string()) {
+            7
+        } else {
+            2026
+        };
         // match rules and g
         for s in [
             ((1, 0), (0, 1)),
@@ -348,10 +336,8 @@ impl AdventOfCode for Puzzle {
             let bj = s.1.0 * g[1].0 + s.1.1 * g[1].1 - rules[1].1;
             let ci = s.0.0 * g[2].0 + s.0.1 * g[2].1 - rules[2].0;
             let cj = s.1.0 * g[2].0 + s.1.1 * g[2].1 - rules[2].1;
-            // dbg!(ai, aj, bi, bj);
             if ai == bi && ai == ci && aj == bj && aj == cj {
-                dbg!("found", s);
-                let p = *mapping.iter().find(|(p, id)| **id == target_id).unwrap().0;
+                let p = *mapping.iter().find(|(_, id)| **id == target_id).unwrap().0;
                 let ti = -ai + s.0.0 * (p.0 as isize) + s.0.1 * (p.1 as isize);
                 let tj = -aj + s.1.0 * (p.0 as isize) + s.1.1 * (p.1 as isize);
                 return format!("{ti},{tj}");
