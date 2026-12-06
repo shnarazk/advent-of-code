@@ -1,26 +1,11 @@
-USING: splitting ;
 USING:
-  arrays
-  ! accessors
-  combinators
-  io
-  kernel
-  math
-  ! math.parser
-  prettyprint
-  regexp
-  sequences
-  splitting
-  ! unicode
+  arrays combinators combinators.short-circuit.smart io kernel
+  math math.parser prettyprint regexp sequences sets splitting strings
   aoc.lib.parser
 ;
 IN: aoc.y2026.day05
 
 <PRIVATE
-
-: part1/line ( line -- number )
-  drop 1
-; inline
 
 SYMBOL: op-a
 SYMBOL: op-m
@@ -29,12 +14,61 @@ SYMBOL: op-t
 SYMBOL: op-oct
 SYMBOL: op-bksp
 
-: part2/line ( line -- number )
-  drop 2
-; inline
+: op-exec ( number op -- number )
+  dup first
+  { { op-a [ second [ number>string ] bi@ append string>number ] }
+    { op-m [ second * ] }
+    { op-d [ second /i ] }
+    { op-t [
+      '[ _ first3 rot drop ! ( -- number from to )
+         -rot over =       ! ( -- to number ? )
+         [ drop ] [ nip ] if ]
+      [ number>string ] dip
+      map
+      string>number ] }
+    { op-oct [ drop >oct string>number ] }
+    { op-bksp [ drop 10 /i ] }
+  }
+  case
+;
 
-: part1 ( data -- number ) [ part1/line ] map sum ;
-: part2 ( data -- number ) [ part2/line ] map sum ;
+:: expand1 ( hashset ops init level -- hashset )
+  level 3 <
+  [ ops
+    hashset
+    [ init swap op-exec      ! ( hashset op -- hashset number )
+      2dup swap adjoin       ! ( -- hashset number )
+      ops swap level 1 + expand1 ]
+    reduce ]
+  [ hashset ]
+  if
+; recursive
+
+: part1 ( ops -- number )
+  'HS{ 0 } swap 0 0 expand1
+  members
+  sum
+;
+
+:: expand2 ( hashset ops init -- hashset )
+  ops
+  hashset
+  [ init swap op-exec ! ( hashset op -- hashset number )
+    dup
+    { [ 10000 < ] [ pick in? not ] } &&
+    [ 2dup swap adjoin       ! ( -- hashset number )
+      ops swap expand2 ]
+    [ drop ]
+    if
+  ]
+  reduce
+; recursive
+
+: part2 ( ops -- number )
+  'HS{ 0 } swap 0 expand2
+  members
+  sum
+;
 
 ! "[x33]" R/ \[(\d+)\]/ first-match-with-captures
 
@@ -58,8 +92,8 @@ PRIVATE>
           op-d swap 2array ] }
       { [ dup R/ \[(\d+)->(\d+)\]/ matches? ]
         [ R/ \[(\d+)->(\d+)\]/ first-match-with-captures
-          [ 1 swap capture >string string>number ]
-          [ 2 swap capture >string string>number ]
+          [ 1 swap capture >string 0 swap nth ]
+          [ 2 swap capture >string 0 swap nth ]
           bi
           op-t -rot 3array ] }
       { [ dup "[oct]" = ]
@@ -71,7 +105,6 @@ PRIVATE>
     cond
   ]
   map [ empty? ] reject
-  dup ...
   [ part1 ] [ part2 ] bi
   2array
 ;
