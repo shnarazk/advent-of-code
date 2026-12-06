@@ -122,6 +122,16 @@ impl AdventOfCode for Puzzle {
         *nodes.keys().next().unwrap()
     }
     fn part2(&mut self) -> Self::Output2 {
+        let rules: [(isize, isize); 3] = if self.get_config().alt == Some("0".to_string()) {
+            [(11, 20), (10, 22), (12, 20)]
+        } else {
+            [(47, 30), (29, 59), (56, 35)]
+        };
+        let target_id: usize = if self.get_config().alt == Some("0".to_string()) {
+            7
+        } else {
+            2026
+        };
         let mut nodes = self.nodes.clone();
         let mut layers: Vec<(Vec<usize>, Vec<usize>)> = Vec::new();
         while nodes.len() > 1 {
@@ -231,36 +241,37 @@ impl AdventOfCode for Puzzle {
                 mapping.insert((center + d, center - d), corners[2]);
                 mapping.insert((center + d, center + d), corners[3]);
             }
-
-            // scan top edge
-            let es = self.nodes_on_path(&edges, corners[0], corners[1]);
-            let y = center - d;
-            let x = center - d + 1;
-            for d in 0..=2 * d - 2 {
-                mapping.insert((y, x + d), es[d]);
+            if edges.iter().any(|n| *n == target_id || *n <= 3) {
+                // scan top edge
+                let es = self.nodes_on_path(&edges, corners[0], corners[1]);
+                let y = center - d;
+                let x = center - d + 1;
+                for d in 0..=2 * d - 2 {
+                    mapping.insert((y, x + d), es[d]);
+                }
+                // scan bottom edge
+                let es = self.nodes_on_path(&edges, corners[2], corners[3]);
+                let y = center + d;
+                let x = center - d + 1;
+                for d in 0..=2 * d - 2 {
+                    mapping.insert((y, x + d), es[d]);
+                }
+                // scan left edge
+                let es = self.nodes_on_path(&edges, corners[0], corners[2]);
+                let x = center - d;
+                let y = center - d + 1;
+                for d in 0..=2 * d - 2 {
+                    mapping.insert((y + d, x), es[d]);
+                }
+                // scan right edge
+                let es = self.nodes_on_path(&edges, corners[1], corners[3]);
+                let x = center + d;
+                let y = center - d + 1;
+                for d in 0..=2 * d - 2 {
+                    mapping.insert((y + d, x), es[d]);
+                }
+                debug_assert_eq!(edges.len(), 0);
             }
-            // scan bottom edge
-            let es = self.nodes_on_path(&edges, corners[2], corners[3]);
-            let y = center + d;
-            let x = center - d + 1;
-            for d in 0..=2 * d - 2 {
-                mapping.insert((y, x + d), es[d]);
-            }
-            // scan left edge
-            let es = self.nodes_on_path(&edges, corners[0], corners[2]);
-            let x = center - d;
-            let y = center - d + 1;
-            for d in 0..=2 * d - 2 {
-                mapping.insert((y + d, x), es[d]);
-            }
-            // scan right edge
-            let es = self.nodes_on_path(&edges, corners[1], corners[3]);
-            let x = center + d;
-            let y = center - d + 1;
-            for d in 0..=2 * d - 2 {
-                mapping.insert((y + d, x), es[d]);
-            }
-            debug_assert_eq!(edges.len(), 0);
         }
         let mut g: [(isize, isize); 3] = [(0, 0); 3];
         for (p, id) in mapping.iter() {
@@ -268,16 +279,6 @@ impl AdventOfCode for Puzzle {
                 g[*id - 1] = (p.0 as isize, p.1 as isize);
             }
         }
-        let rules: [(isize, isize); 3] = if self.get_config().alt == Some("0".to_string()) {
-            [(11, 20), (10, 22), (12, 20)]
-        } else {
-            [(47, 30), (29, 59), (56, 35)]
-        };
-        let target_id: usize = if self.get_config().alt == Some("0".to_string()) {
-            7
-        } else {
-            2026
-        };
         // match rules and g
         for s in [
             ((1, 0), (0, 1)),
