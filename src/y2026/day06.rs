@@ -343,8 +343,6 @@ impl AdventOfCode for Puzzle {
                 return format!("{ti},{tj}");
             }
         }
-        // let mut offset : (usize, usize)
-
-        "12,26".to_string()
+        unreachable!()
     }
 }
