@@ -41,6 +41,32 @@ impl Puzzle {
         }
         Vec::new()
     }
+    fn topological_mapping(
+        &self,
+        center: usize,
+        inner_offset: usize,
+        mapping: &FxHashMap<(usize, usize), usize>,
+        cands: &[usize],
+    ) -> Vec<usize> {
+        [
+            (center - inner_offset, center - inner_offset),
+            (center - inner_offset, center + inner_offset),
+            (center + inner_offset, center - inner_offset),
+            (center + inner_offset, center + inner_offset),
+        ]
+        .iter()
+        .map(|dir| {
+            let mut basin: HashSet<usize> = HashSet::new();
+            for n1 in self.nodes.get(mapping.get(dir).unwrap()).unwrap().iter() {
+                for n2 in self.nodes.get(n1).unwrap().iter() {
+                    basin.insert(*n2);
+                }
+            }
+            cands.iter().find(|n| basin.contains(n)).unwrap()
+        })
+        .copied()
+        .collect::<Vec<_>>()
+    }
 }
 
 mod parser {
@@ -138,8 +164,8 @@ impl AdventOfCode for Puzzle {
             nodes = tmp;
         }
         let center_id = *nodes.keys().next().unwrap();
-        let rules: [(usize, usize); 3] = if &self.get_config().alt == &Some("0".to_string()) {
-            [(11, 20), (10, 22), (12, 22)]
+        let rules: [(isize, isize); 3] = if &self.get_config().alt == &Some("0".to_string()) {
+            [(11, 20), (10, 22), (12, 20)]
         } else {
             [(47, 30), (29, 59), (56, 35)]
         };
@@ -156,76 +182,84 @@ impl AdventOfCode for Puzzle {
         mapping.insert((center, center), center_id);
         for (i, (mut corners, mut edges)) in layers.into_iter().rev().enumerate() {
             let d = i + 1;
-            mapping.insert((center - d, center - d), corners[0]);
-            if self
-                .nodes_on_path(&edges, corners[0], corners[1])
-                .is_empty()
-            {
-                assert!(
-                    !self
-                        .nodes_on_path(&edges, corners[0], corners[2])
-                        .is_empty()
-                );
-                assert!(
-                    !self
-                        .nodes_on_path(&edges, corners[0], corners[3])
-                        .is_empty()
-                );
+            if i == 0 {
+                mapping.insert((center - d, center - d), corners[0]);
+                if self
+                    .nodes_on_path(&edges, corners[0], corners[1])
+                    .is_empty()
+                {
+                    assert!(
+                        !self
+                            .nodes_on_path(&edges, corners[0], corners[2])
+                            .is_empty()
+                    );
+                    assert!(
+                        !self
+                            .nodes_on_path(&edges, corners[0], corners[3])
+                            .is_empty()
+                    );
 
-                mapping.insert((center - d, center + d), corners[2]);
-                mapping.insert((center + d, center - d), corners[3]);
-                mapping.insert((center + d, center + d), corners[1]);
-                corners = vec![corners[0], corners[2], corners[3], corners[1]];
-            } else if self
-                .nodes_on_path(&edges, corners[0], corners[2])
-                .is_empty()
-            {
-                assert!(
-                    !self
-                        .nodes_on_path(&edges, corners[0], corners[1])
-                        .is_empty()
-                );
-                assert!(
-                    !self
-                        .nodes_on_path(&edges, corners[0], corners[3])
-                        .is_empty()
-                );
+                    mapping.insert((center - d, center + d), corners[2]);
+                    mapping.insert((center + d, center - d), corners[3]);
+                    mapping.insert((center + d, center + d), corners[1]);
+                    corners = vec![corners[0], corners[2], corners[3], corners[1]];
+                } else if self
+                    .nodes_on_path(&edges, corners[0], corners[2])
+                    .is_empty()
+                {
+                    assert!(
+                        !self
+                            .nodes_on_path(&edges, corners[0], corners[1])
+                            .is_empty()
+                    );
+                    assert!(
+                        !self
+                            .nodes_on_path(&edges, corners[0], corners[3])
+                            .is_empty()
+                    );
 
-                mapping.insert((center - d, center + d), corners[1]);
-                mapping.insert((center + d, center - d), corners[3]);
-                mapping.insert((center + d, center + d), corners[2]);
-                corners = vec![corners[0], corners[1], corners[3], corners[2]];
-            } else if self
-                .nodes_on_path(&edges, corners[0], corners[3])
-                .is_empty()
-            {
-                assert!(
-                    !self
-                        .nodes_on_path(&edges, corners[0], corners[1])
-                        .is_empty()
-                );
-                assert!(
-                    !self
-                        .nodes_on_path(&edges, corners[0], corners[2])
-                        .is_empty()
-                );
+                    mapping.insert((center - d, center + d), corners[1]);
+                    mapping.insert((center + d, center - d), corners[3]);
+                    mapping.insert((center + d, center + d), corners[2]);
+                    corners = vec![corners[0], corners[1], corners[3], corners[2]];
+                } else if self
+                    .nodes_on_path(&edges, corners[0], corners[3])
+                    .is_empty()
+                {
+                    assert!(
+                        !self
+                            .nodes_on_path(&edges, corners[0], corners[1])
+                            .is_empty()
+                    );
+                    assert!(
+                        !self
+                            .nodes_on_path(&edges, corners[0], corners[2])
+                            .is_empty()
+                    );
 
+                    mapping.insert((center - d, center + d), corners[1]);
+                    mapping.insert((center + d, center - d), corners[2]);
+                    mapping.insert((center + d, center + d), corners[3]);
+                    corners = vec![corners[0], corners[1], corners[2], corners[3]];
+                } else {
+                    unreachable!()
+                }
+            } else {
+                // iron out!
+                corners = self.topological_mapping(center, i, &mapping, &corners);
+                // dbg!(&corners);
+                mapping.insert((center - d, center - d), corners[0]);
                 mapping.insert((center - d, center + d), corners[1]);
                 mapping.insert((center + d, center - d), corners[2]);
                 mapping.insert((center + d, center + d), corners[3]);
-                corners = vec![corners[0], corners[1], corners[2], corners[3]];
-            } else {
-                unreachable!()
             }
 
             // scan top edge
             let es = self.nodes_on_path(&edges, corners[0], corners[1]);
-            dbg!(i, &es);
             let y = center - d;
             for x in center - d + 1..=center + d - 1 {
                 let n0 = mapping.get(&(y, x - 1)).copied().unwrap();
                 let n1 = mapping.get(&(y + 1, x)).copied().unwrap();
-                dbg!(n0, n1);
                 let p = *es
                     .iter()
                     .find(|id| {
@@ -286,9 +320,44 @@ impl AdventOfCode for Puzzle {
             }
             assert_eq!(edges.len(), 0);
         }
-        dbg!(&mapping);
-
-        // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
+        // dbg!(&mapping);
+        let mut g: [(isize, isize); 3] = [(0, 0); 3];
+        for (p, id) in mapping.iter() {
+            if [1, 2, 3].contains(id) {
+                g[*id - 1] = (p.0 as isize, p.1 as isize);
+            }
+        }
+        dbg!(&g);
+        dbg!(&rules);
+        // match rules and g
+        for s in [
+            ((1, 0), (0, 1)),
+            ((1, 0), (0, -1)),
+            ((-1, 0), (0, 1)),
+            ((-1, 0), (0, -1)),
+            ((0, 1), (1, 0)),
+            ((0, 1), (-1, 0)),
+            ((0, -1), (1, 0)),
+            ((0, -1), (-1, 0)),
+        ]
+        .into_iter()
+        {
+            let ai = s.0.0 * g[0].0 + s.0.1 * g[0].1 - rules[0].0;
+            let aj = s.1.0 * g[0].0 + s.1.1 * g[0].1 - rules[0].1;
+            let bi = s.0.0 * g[1].0 + s.0.1 * g[1].1 - rules[1].0;
+            let bj = s.1.0 * g[1].0 + s.1.1 * g[1].1 - rules[1].1;
+            let ci = s.0.0 * g[2].0 + s.0.1 * g[2].1 - rules[2].0;
+            let cj = s.1.0 * g[2].0 + s.1.1 * g[2].1 - rules[2].1;
+            // dbg!(ai, aj, bi, bj);
+            if ai == bi && ai == ci && aj == bj && aj == cj {
+                dbg!("found", s);
+                let p = *mapping.iter().find(|(p, id)| **id == target_id).unwrap().0;
+                let ti = -ai + s.0.0 * (p.0 as isize) + s.0.1 * (p.1 as isize);
+                let tj = -aj + s.1.0 * (p.0 as isize) + s.1.1 * (p.1 as isize);
+                return format!("{ti},{tj}");
+            }
+        }
+        // let mut offset : (usize, usize)
 
         "12,26".to_string()
     }
