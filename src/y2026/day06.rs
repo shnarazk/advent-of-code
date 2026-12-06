@@ -168,12 +168,12 @@ impl AdventOfCode for Puzzle {
                     .nodes_on_path(&edges, corners[0], corners[1])
                     .is_empty()
                 {
-                    assert!(
+                    debug_assert!(
                         !self
                             .nodes_on_path(&edges, corners[0], corners[2])
                             .is_empty()
                     );
-                    assert!(
+                    debug_assert!(
                         !self
                             .nodes_on_path(&edges, corners[0], corners[3])
                             .is_empty()
@@ -187,12 +187,12 @@ impl AdventOfCode for Puzzle {
                     .nodes_on_path(&edges, corners[0], corners[2])
                     .is_empty()
                 {
-                    assert!(
+                    debug_assert!(
                         !self
                             .nodes_on_path(&edges, corners[0], corners[1])
                             .is_empty()
                     );
-                    assert!(
+                    debug_assert!(
                         !self
                             .nodes_on_path(&edges, corners[0], corners[3])
                             .is_empty()
@@ -206,12 +206,12 @@ impl AdventOfCode for Puzzle {
                     .nodes_on_path(&edges, corners[0], corners[3])
                     .is_empty()
                 {
-                    assert!(
+                    debug_assert!(
                         !self
                             .nodes_on_path(&edges, corners[0], corners[1])
                             .is_empty()
                     );
-                    assert!(
+                    debug_assert!(
                         !self
                             .nodes_on_path(&edges, corners[0], corners[2])
                             .is_empty()
@@ -298,7 +298,7 @@ impl AdventOfCode for Puzzle {
                 mapping.insert((y, x), p);
                 edges.retain(|n| *n != p);
             }
-            assert_eq!(edges.len(), 0);
+            debug_assert_eq!(edges.len(), 0);
         }
         // dbg!(&mapping);
         let mut g: [(isize, isize); 3] = [(0, 0); 3];
