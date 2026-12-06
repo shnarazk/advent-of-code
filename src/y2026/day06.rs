@@ -156,11 +156,11 @@ impl AdventOfCode for Puzzle {
         let center_id = *nodes.keys().next().unwrap();
         let grid_length: usize = self.nodes.len().isqrt();
         let center = (grid_length - 1) / 2;
-        dbg!(grid_length);
+        // dbg!(grid_length);
         let mut mapping: FxHashMap<(usize, usize), usize> =
             HashMap::<(usize, usize), usize, BuildHasherDefault<FxHasher>>::default();
         mapping.insert((center, center), center_id);
-        for (i, (mut corners, mut edges)) in layers.into_iter().rev().enumerate() {
+        for (i, (mut corners, edges)) in layers.into_iter().rev().enumerate() {
             let d = i + 1;
             if i == 0 {
                 mapping.insert((center - d, center - d), corners[0]);
@@ -225,9 +225,7 @@ impl AdventOfCode for Puzzle {
                     unreachable!()
                 }
             } else {
-                // iron out!
                 corners = self.topological_mapping(center, i, &mapping, &corners);
-                // dbg!(&corners);
                 mapping.insert((center - d, center - d), corners[0]);
                 mapping.insert((center - d, center + d), corners[1]);
                 mapping.insert((center + d, center - d), corners[2]);
@@ -237,70 +235,33 @@ impl AdventOfCode for Puzzle {
             // scan top edge
             let es = self.nodes_on_path(&edges, corners[0], corners[1]);
             let y = center - d;
-            for x in center - d + 1..=center + d - 1 {
-                let n0 = mapping.get(&(y, x - 1)).copied().unwrap();
-                let n1 = mapping.get(&(y + 1, x)).copied().unwrap();
-                let p = *es
-                    .iter()
-                    .find(|id| {
-                        let neighbors = self.nodes.get(id).unwrap();
-                        neighbors.contains(&n0) && neighbors.contains(&n1)
-                    })
-                    .unwrap();
-                mapping.insert((y, x), p);
-                edges.retain(|n| *n != p);
+            let x = center - d + 1;
+            for d in 0..=2 * d - 2 {
+                mapping.insert((y, x + d), es[d]);
             }
             // scan bottom edge
             let es = self.nodes_on_path(&edges, corners[2], corners[3]);
             let y = center + d;
-            for x in center - d + 1..=center + d - 1 {
-                let n0 = mapping.get(&(y, x - 1)).copied().unwrap();
-                let n1 = mapping.get(&(y - 1, x)).copied().unwrap();
-                let p = *es
-                    .iter()
-                    .find(|id| {
-                        let neighbors = self.nodes.get(id).unwrap();
-                        neighbors.contains(&n0) && neighbors.contains(&n1)
-                    })
-                    .unwrap();
-                mapping.insert((y, x), p);
-                edges.retain(|n| *n != p);
+            let x = center - d + 1;
+            for d in 0..=2 * d - 2 {
+                mapping.insert((y, x + d), es[d]);
             }
             // scan left edge
             let es = self.nodes_on_path(&edges, corners[0], corners[2]);
             let x = center - d;
-            for y in center - d + 1..=center + d - 1 {
-                let n0 = mapping.get(&(y - 1, x)).copied().unwrap();
-                let n1 = mapping.get(&(y, x + 1)).copied().unwrap();
-                let p = *es
-                    .iter()
-                    .find(|id| {
-                        let neighbors = self.nodes.get(id).unwrap();
-                        neighbors.contains(&n0) && neighbors.contains(&n1)
-                    })
-                    .unwrap();
-                mapping.insert((y, x), p);
-                edges.retain(|n| *n != p);
+            let y = center - d + 1;
+            for d in 0..=2 * d - 2 {
+                mapping.insert((y + d, x), es[d]);
             }
             // scan right edge
             let es = self.nodes_on_path(&edges, corners[1], corners[3]);
             let x = center + d;
-            for y in center - d + 1..=center + d - 1 {
-                let n0 = mapping.get(&(y - 1, x)).copied().unwrap();
-                let n1 = mapping.get(&(y, x - 1)).copied().unwrap();
-                let p = *es
-                    .iter()
-                    .find(|id| {
-                        let neighbors = self.nodes.get(id).unwrap();
-                        neighbors.contains(&n0) && neighbors.contains(&n1)
-                    })
-                    .unwrap();
-                mapping.insert((y, x), p);
-                edges.retain(|n| *n != p);
+            let y = center - d + 1;
+            for d in 0..=2 * d - 2 {
+                mapping.insert((y + d, x), es[d]);
             }
             debug_assert_eq!(edges.len(), 0);
         }
-        // dbg!(&mapping);
         let mut g: [(isize, isize); 3] = [(0, 0); 3];
         for (p, id) in mapping.iter() {
             if [1, 2, 3].contains(id) {
