@@ -244,31 +244,23 @@ impl AdventOfCode for Puzzle {
             if edges.iter().any(|n| *n == target_id || *n <= 3) {
                 // scan top edge
                 let es = self.nodes_on_path(&edges, corners[0], corners[1]);
-                let y = center - d;
-                let x = center - d + 1;
-                for d in 0..=2 * d - 2 {
-                    mapping.insert((y, x + d), es[d]);
+                for (o, e) in es.iter().enumerate().take(2 * d - 1) {
+                    mapping.insert((center - d, center - d + 1 + o), *e);
                 }
                 // scan bottom edge
                 let es = self.nodes_on_path(&edges, corners[2], corners[3]);
-                let y = center + d;
-                let x = center - d + 1;
-                for d in 0..=2 * d - 2 {
-                    mapping.insert((y, x + d), es[d]);
+                for (o, e) in es.iter().enumerate().take(2 * d - 1) {
+                    mapping.insert((center + d, center - d + 1 + o), *e);
                 }
                 // scan left edge
                 let es = self.nodes_on_path(&edges, corners[0], corners[2]);
-                let x = center - d;
-                let y = center - d + 1;
-                for d in 0..=2 * d - 2 {
-                    mapping.insert((y + d, x), es[d]);
+                for (o, e) in es.iter().enumerate().take(2 * d - 1) {
+                    mapping.insert((center - d + 1 + o, center - d), *e);
                 }
                 // scan right edge
                 let es = self.nodes_on_path(&edges, corners[1], corners[3]);
-                let x = center + d;
-                let y = center - d + 1;
-                for d in 0..=2 * d - 2 {
-                    mapping.insert((y + d, x), es[d]);
+                for (o, e) in es.iter().enumerate().take(2 * d - 1) {
+                    mapping.insert((center - d + 1 + o, center + d), *e);
                 }
                 debug_assert_eq!(edges.len(), 0);
             }
