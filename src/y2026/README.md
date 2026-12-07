@@ -14,7 +14,7 @@
 | day3  |    59.3 |    83.1 | ^3384.7 |
 | day4  |     2.9 |    [🗒️](https://github.com/shnarazk/advent-of-code/pull/165) 4.9 |  ^973.1 |
 | day5  |     3.2 |         |         |
-| day6  |         |         |         |
+| day6  |     7.1 |         |         |
 | day7  |         |         |         |
 | day8  |         |         |         |
 | day9  |         |         |         |
