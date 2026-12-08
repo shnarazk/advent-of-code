@@ -1,24 +1,7 @@
 //! <https://adventofcode.com/2026/day/8>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
-use {
-    crate::{
-        framework::{AdventOfCode, ParseError, aoc_at},
-        // geometric::{Dim2, NeighborIter},
-    },
-    // rayon::prelude::*,
-    rustc_data_structures::fx::{FxHashMap, FxHasher},
-    serde::Serialize,
-    std::{
-        cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap},
-        hash::BuildHasherDefault,
-        mem::swap,
-    },
-};
+use crate::framework::{AdventOfCode, ParseError, aoc_at};
 
-#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Puzzle {
     seed: Vec<char>,
     start: usize,
@@ -28,12 +11,7 @@ pub struct Puzzle {
 mod parser {
     use {
         crate::parser::parse_usize,
-        winnow::{
-            ModalResult, Parser,
-            ascii::{alpha1, newline, space1},
-            combinator::{alt, repeat, separated, seq},
-            token::one_of,
-        },
+        winnow::{ModalResult, Parser, ascii::alpha1, combinator::seq},
     };
 
     fn parse_seed(s: &mut &str) -> ModalResult<String> {
@@ -58,7 +36,6 @@ impl AdventOfCode for Puzzle {
         self.seed = input.0.chars().collect();
         self.start = input.1.0;
         self.length = input.1.1;
-        dbg!(&self);
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
@@ -71,7 +48,6 @@ impl AdventOfCode for Puzzle {
             for d in 0..i + 1 {
                 s.push(s[i * 2 - d]);
             }
-            // dbg!(&s);
         }
         s.iter()
             .skip(self.start - 1)
@@ -79,7 +55,32 @@ impl AdventOfCode for Puzzle {
             .collect::<String>()
     }
     fn part2(&mut self) -> Self::Output2 {
-        // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
-        2.to_string()
+        self.start += 100000000000000;
+        let seed_len = self.seed.len();
+        let mut total_len = 0;
+        let mut segment_starts: Vec<usize> = vec![];
+        for copy_len in 1_usize.. {
+            segment_starts.push(total_len);
+            total_len += copy_len;
+            if total_len > self.start + self.length - seed_len {
+                break;
+            }
+        }
+        segment_starts.push(total_len);
+        let mut ret: Vec<char> = Vec::new();
+        for i in 0..self.length {
+            let mut p = self.start - 1 + i;
+            while seed_len <= p {
+                // note index == segment length
+                let index = segment_starts
+                    .iter()
+                    .position(|s| *s > p - seed_len)
+                    .unwrap();
+                let offset = p - segment_starts[index - 1] - seed_len;
+                p = index + index - 2 - offset;
+            }
+            ret.push(self.seed[p]);
+        }
+        ret.iter().collect::<String>()
     }
 }
