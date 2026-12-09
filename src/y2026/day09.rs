@@ -3,7 +3,14 @@
 #![allow(unused_imports)]
 #![allow(unused_variables)]
 use {
-    crate::framework::{AdventOfCode, ParseError, aoc},
+    crate::{
+        framework::{AdventOfCode, ParseError, aoc},
+        geometric::{
+            DIRECTIONS, Dim2,
+            Direction::{self, SOUTH, WEST},
+            GeometricMath,
+        },
+    },
     rustc_data_structures::fx::{FxHashMap, FxHasher},
     std::{
         cmp::{Ordering, Reverse},
@@ -148,7 +155,8 @@ impl Tile {
             _ if neighbors.iter().filter(|n| **n == 0).count() >= 3 => None,
             _ => {
                 dbg!(neighbors);
-                unimplemented!()
+                // unimplemented!()
+                None
             }
         }
     }
@@ -181,8 +189,68 @@ impl Puzzle {
             .map(|(p, t)| (p.0 + p.1 * 1000 + 1) as usize * t.to_cost())
             .sum::<usize>()
     }
+    /// filled and single looped
     fn filled(&self) -> bool {
-        self.tiles.iter().all(|(_, t)| *t != Tile::Dmg)
+        if !self.tiles.iter().all(|(_, t)| *t != Tile::Dmg) {
+            return false;
+        }
+        // check single looped
+        let mut p = (0, 0);
+        let mut d: Direction = Direction::NORTH;
+        for steps in 1.. {
+            // dbg!(p);
+            match self.tiles.get(&p).unwrap() {
+                Tile::Obs | Tile::Dmg => unreachable!(),
+                Tile::Ver if d == Direction::NORTH => p = p.add(d.as_vec2()),
+                Tile::Ver if d == Direction::SOUTH => p = p.add(d.as_vec2()),
+                Tile::Hor if d == Direction::EAST => p = p.add(d.as_vec2()),
+                Tile::Hor if d == Direction::WEST => p = p.add(d.as_vec2()),
+                Tile::Cbr if d == Direction::NORTH => {
+                    d = Direction::EAST;
+                    p = p.add(d.as_vec2());
+                }
+                Tile::Cbr if d == Direction::WEST => {
+                    d = Direction::SOUTH;
+                    p = p.add(d.as_vec2());
+                }
+                Tile::Cbl if d == Direction::NORTH => {
+                    d = Direction::WEST;
+                    p = p.add(d.as_vec2());
+                }
+                Tile::Cbl if d == Direction::EAST => {
+                    d = Direction::SOUTH;
+                    p = p.add(d.as_vec2());
+                }
+                Tile::Car if d == Direction::SOUTH => {
+                    d = Direction::EAST;
+                    p = p.add(d.as_vec2());
+                }
+                Tile::Car if d == Direction::WEST => {
+                    d = Direction::NORTH;
+                    p = p.add(d.as_vec2());
+                }
+                Tile::Cal if d == Direction::SOUTH => {
+                    d = Direction::WEST;
+                    p = p.add(d.as_vec2());
+                }
+                Tile::Cal if d == Direction::EAST => {
+                    d = Direction::NORTH;
+                    p = p.add(d.as_vec2());
+                }
+                t => {
+                    self.dump();
+                    dbg!(p, t, d);
+                    unreachable!()
+                }
+            }
+            if p == (0, 0) {
+                self.dump();
+                return self.tiles.len()
+                    - self.tiles.iter().filter(|(_, t)| **t == Tile::Obs).count()
+                    == dbg!(steps);
+            }
+        }
+        false
     }
     fn candidate_positions(&self) -> Vec<(isize, isize)> {
         let mut cands: Vec<(isize, isize)> = Vec::new();
@@ -225,6 +293,9 @@ impl Puzzle {
             Some(Tile::Hor) | Some(Tile::Cbl) | Some(Tile::Cal) => neighbors[3] = 1,
             _ => (),
         }
+        if pos == (1, 2) {
+            dbg!(neighbors);
+        }
         match neighbors {
             _ if neighbors.iter().filter(|n| **n == 1).count() >= 3 => vec![],
             [0, 0, 0, 0] => vec![
@@ -235,10 +306,14 @@ impl Puzzle {
                 Tile::Car,
                 Tile::Cal,
             ],
-            [0, 0, 0, 1] | [0, 0, -1, 0] => vec![Tile::Hor, Tile::Cbr, Tile::Car],
-            [0, 0, 1, 0] | [0, 0, 0, -1] => vec![Tile::Hor, Tile::Cbl, Tile::Cal],
-            [0, 1, 0, 0] | [-1, 0, 0, 0] => vec![Tile::Ver, Tile::Cbr, Tile::Cbl],
-            [1, 0, 0, 0] | [0, -1, 0, 0] => vec![Tile::Ver, Tile::Car, Tile::Cal],
+            [0, 0, -1, 0] => vec![Tile::Ver, Tile::Cbr, Tile::Car],
+            [0, 0, 0, 1] => vec![Tile::Hor, Tile::Cbr, Tile::Car],
+            [0, 0, 0, -1] => vec![Tile::Ver, Tile::Cbl, Tile::Cal],
+            [0, 0, 1, 0] => vec![Tile::Hor, Tile::Cbl, Tile::Cal],
+            [-1, 0, 0, 0] => vec![Tile::Hor, Tile::Cbr, Tile::Cbl],
+            [0, 1, 0, 0] => vec![Tile::Ver, Tile::Cbr, Tile::Cbl],
+            [0, -1, 0, 0] => vec![Tile::Hor, Tile::Car, Tile::Cal],
+            [1, 0, 0, 0] => vec![Tile::Ver, Tile::Car, Tile::Cal],
             [1, 0, -1, 0] => vec![Tile::Ver, Tile::Car],
             [0, 1, 0, -1] => vec![Tile::Ver, Tile::Cbl],
             [0, 1, -1, 0] => vec![Tile::Ver, Tile::Cbr],
@@ -246,9 +321,13 @@ impl Puzzle {
             [-1, 0, 1, 0] => vec![Tile::Hor, Tile::Cbl],
             [-1, 0, 0, 1] => vec![Tile::Hor, Tile::Cbr],
             [0, -1, 1, 0] => vec![Tile::Hor, Tile::Cal],
+            [0, 0, 1, -1] => vec![Tile::Cbl, Tile::Cal],
+            [1, -1, 0, 0] => vec![Tile::Cal, Tile::Car],
+            [-1, 1, 0, 0] => vec![Tile::Cbl, Tile::Cbr],
             _ if neighbors.iter().filter(|n| **n == 0).count() < 3 => {
                 dbg!(neighbors);
-                unreachable!()
+                // unreachable!()
+                vec![]
             }
             _ => unreachable!(),
         }
@@ -318,11 +397,13 @@ impl AdventOfCode for Puzzle {
                 for q in p.change2(loc) {
                     let mut p1 = p.clone();
                     p1.tiles.insert(loc, q);
+                    // TODO: we need to distinguish no-change and unsat
                     let _ = p1.part1();
                     if p1.filled() {
+                        p1.dump();
                         return p1.evaluate();
                     }
-                    dbg!();
+                    // dbg!();
                     to_visit.push(p1);
                 }
             }
