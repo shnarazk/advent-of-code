@@ -181,6 +181,78 @@ impl Puzzle {
             .map(|(p, t)| (p.0 + p.1 * 1000 + 1) as usize * t.to_cost())
             .sum::<usize>()
     }
+    fn filled(&self) -> bool {
+        self.tiles.iter().all(|(_, t)| *t != Tile::Dmg)
+    }
+    fn candidate_positions(&self) -> Vec<(isize, isize)> {
+        let mut cands: Vec<(isize, isize)> = Vec::new();
+        for (p, t) in self.tiles.iter() {
+            if *t != Tile::Dmg {
+                continue;
+            }
+            cands.push(*p);
+        }
+        cands
+    }
+    fn change2(&self, pos: (isize, isize)) -> Vec<Tile> {
+        let mut neighbors: [isize; 4] = [0; 4];
+        // upper
+        match self.tiles.get(&(pos.0 - 1, pos.1)) {
+            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Car) | Some(Tile::Cal) => {
+                neighbors[0] = -1
+            }
+            Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Cbl) => neighbors[0] = 1,
+            _ => (),
+        }
+        match self.tiles.get(&(pos.0 + 1, pos.1)) {
+            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Cbl) => {
+                neighbors[1] = -1
+            }
+            Some(Tile::Ver) | Some(Tile::Car) | Some(Tile::Cal) => neighbors[1] = 1,
+            _ => (),
+        }
+        match self.tiles.get(&(pos.0, pos.1 - 1)) {
+            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbl) | Some(Tile::Cal) => {
+                neighbors[2] = -1
+            }
+            Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Car) => neighbors[2] = 1,
+            _ => (),
+        }
+        match self.tiles.get(&(pos.0, pos.1 + 1)) {
+            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Car) => {
+                neighbors[3] = -1
+            }
+            Some(Tile::Hor) | Some(Tile::Cbl) | Some(Tile::Cal) => neighbors[3] = 1,
+            _ => (),
+        }
+        match neighbors {
+            _ if neighbors.iter().filter(|n| **n == 1).count() >= 3 => vec![],
+            [0, 0, 0, 0] => vec![
+                Tile::Ver,
+                Tile::Hor,
+                Tile::Cbr,
+                Tile::Cbl,
+                Tile::Car,
+                Tile::Cal,
+            ],
+            [0, 0, 0, 1] | [0, 0, -1, 0] => vec![Tile::Hor, Tile::Cbr, Tile::Car],
+            [0, 0, 1, 0] | [0, 0, 0, -1] => vec![Tile::Hor, Tile::Cbl, Tile::Cal],
+            [0, 1, 0, 0] | [-1, 0, 0, 0] => vec![Tile::Ver, Tile::Cbr, Tile::Cbl],
+            [1, 0, 0, 0] | [0, -1, 0, 0] => vec![Tile::Ver, Tile::Car, Tile::Cal],
+            [1, 0, -1, 0] => vec![Tile::Ver, Tile::Car],
+            [0, 1, 0, -1] => vec![Tile::Ver, Tile::Cbl],
+            [0, 1, -1, 0] => vec![Tile::Ver, Tile::Cbr],
+            [1, 0, 0, -1] => vec![Tile::Ver, Tile::Cal],
+            [-1, 0, 1, 0] => vec![Tile::Hor, Tile::Cbl],
+            [-1, 0, 0, 1] => vec![Tile::Hor, Tile::Cbr],
+            [0, -1, 1, 0] => vec![Tile::Hor, Tile::Cal],
+            _ if neighbors.iter().filter(|n| **n == 0).count() < 3 => {
+                dbg!(neighbors);
+                unreachable!()
+            }
+            _ => unreachable!(),
+        }
+    }
 }
 
 mod parser {
@@ -234,14 +306,28 @@ impl AdventOfCode for Puzzle {
                 // mapping.insert(*p, t.change(*p, &mapping).unwrap_or(*t));
             }
             self.tiles = mapping;
-            self.dump();
-            dbg!(self.evaluate());
-            println!();
         }
-        1
+        self.evaluate()
     }
     fn part2(&mut self) -> Self::Output2 {
-        // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
-        2
+        let mut base = self.clone();
+        let _ = base.part1();
+        let mut to_visit: Vec<Puzzle> = vec![base];
+        while let Some(p) = to_visit.pop() {
+            for loc in p.candidate_positions() {
+                for q in p.change2(loc) {
+                    let mut p1 = p.clone();
+                    p1.tiles.insert(loc, q);
+                    let _ = p1.part1();
+                    if p1.filled() {
+                        return p1.evaluate();
+                    }
+                    dbg!();
+                    to_visit.push(p1);
+                }
+            }
+            break;
+        }
+        1
     }
 }
