@@ -3,28 +3,189 @@
 #![allow(unused_imports)]
 #![allow(unused_variables)]
 use {
-    crate::{
-        framework::{AdventOfCode, ParseError, aoc},
-        // geometric::{Dim2, NeighborIter},
-    },
-    // rayon::prelude::*,
+    crate::framework::{AdventOfCode, ParseError, aoc},
     rustc_data_structures::fx::{FxHashMap, FxHasher},
-    serde::Serialize,
     std::{
         cmp::{Ordering, Reverse},
         collections::{BinaryHeap, HashMap},
         hash::BuildHasherDefault,
         mem::swap,
     },
+    winnow::error::{ContextError, ErrMode, Needed},
 };
 
-#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+enum Tile {
+    /// obstruction
+    #[default]
+    Obs,
+    /// damaged trace
+    Dmg,
+    /// vertical trace
+    Ver,
+    /// horizontal trace
+    Hor,
+    /// corner trace to below and right
+    Cbr,
+    /// corner trace to below and left
+    Cbl,
+    /// corner trace to above and right
+    Car,
+    /// corner trace to above and right
+    Cal,
+}
+
+impl TryFrom<char> for Tile {
+    type Error = ErrMode<ContextError>;
+
+    fn try_from(value: char) -> Result<Self, Self::Error> {
+        match value {
+            '#' => Ok(Tile::Obs),
+            '.' => Ok(Tile::Dmg),
+            '|' => Ok(Tile::Ver),
+            '-' => Ok(Tile::Hor),
+            'F' => Ok(Tile::Cbr),
+            '7' => Ok(Tile::Cbl),
+            'L' => Ok(Tile::Car),
+            'J' => Ok(Tile::Cal),
+            _ => Err(ErrMode::Incomplete(Needed::Unknown)),
+        }
+    }
+}
+
+impl Tile {
+    fn as_char(&self) -> char {
+        match self {
+            Tile::Obs => '#',
+            Tile::Dmg => '.',
+            Tile::Ver => '|',
+            Tile::Hor => '-',
+            Tile::Cbr => 'F',
+            Tile::Cbl => '7',
+            Tile::Car => 'L',
+            Tile::Cal => 'J',
+        }
+    }
+    fn to_cost(&self) -> usize {
+        match self {
+            Tile::Obs => 0,
+            Tile::Dmg => 0,
+            Tile::Ver => 2,
+            Tile::Hor => 3,
+            Tile::Cbr => 5,
+            Tile::Cbl => 7,
+            Tile::Car => 11,
+            Tile::Cal => 13,
+        }
+    }
+    fn change(&self, pos: (isize, isize), grid: &HashMap<(isize, isize), Tile>) -> Option<Tile> {
+        if *self != Tile::Dmg {
+            return None;
+        }
+        let mut neighbors: [isize; 4] = [0; 4];
+        // upper
+        match grid.get(&(pos.0 - 1, pos.1)) {
+            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Car) | Some(Tile::Cal) => {
+                neighbors[0] = -1
+            }
+            Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Cbl) => neighbors[0] = 1,
+            _ => (),
+        }
+        match grid.get(&(pos.0 + 1, pos.1)) {
+            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Cbl) => {
+                neighbors[1] = -1
+            }
+            Some(Tile::Ver) | Some(Tile::Car) | Some(Tile::Cal) => neighbors[1] = 1,
+            _ => (),
+        }
+        match grid.get(&(pos.0, pos.1 - 1)) {
+            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbl) | Some(Tile::Cal) => {
+                neighbors[2] = -1
+            }
+            Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Car) => neighbors[2] = 1,
+            _ => (),
+        }
+        match grid.get(&(pos.0, pos.1 + 1)) {
+            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Car) => {
+                neighbors[3] = -1
+            }
+            Some(Tile::Hor) | Some(Tile::Cbl) | Some(Tile::Cal) => neighbors[3] = 1,
+            _ => (),
+        }
+        // If there's just two unrechables, I must transform
+        // If there's just two rechable, I must transform
+        match neighbors {
+            [-1, 0, -1, 0] | [0, 1, 0, 1] | [-1, 1, -1, 1] => Some(Tile::Cbr),
+            [0, -1, 0, -1] | [1, 0, 1, 0] => Some(Tile::Cal),
+            [-1, 0, 0, -1] | [0, 1, 1, 0] => Some(Tile::Cbl),
+            [0, -1, -1, 0] | [1, 0, 0, 1] => Some(Tile::Car),
+            [1, 1, 0, 0]
+            | [0, 0, -1, -1]
+            | [1, 1, -1, 0]
+            | [0, 1, -1, -1]
+            | [1, 0, -1, -1]
+            | [1, 1, -1, -1]
+            | [1, 1, 0, -1] => Some(Tile::Ver),
+            [0, 0, 1, 1] | [-1, -1, 1, 0] | [-1, -1, 0, 1] | [-1, -1, 1, 1] | [-1, -1, 0, 0] => {
+                Some(Tile::Hor)
+            }
+            [0, -1, 1, -1] | [1, -1, 0, -1] | [1, -1, 1, 0] | [1, 0, 1, -1] | [1, -1, 1, -1] => {
+                Some(Tile::Cal)
+            }
+            [-1, 0, 1, -1] | [0, 1, 1, -1] | [-1, 1, 1, 0] | [-1, 1, 0, -1] => Some(Tile::Cbl),
+            [0, -1, -1, 1] | [1, -1, -1, 0] | [1, -1, 0, 1] | [1, 0, -1, 1] | [1, -1, -1, 1] => {
+                Some(Tile::Car)
+            }
+            [-1, 1, -1, 0] | [-1, 0, -1, 1] | [-1, 1, 0, 1] | [0, 1, -1, 1] => Some(Tile::Cbr),
+            [0, -1, 1, 1] | [-1, 0, 1, 1] => Some(Tile::Hor),
+            [-1, 1, 1, -1] => Some(Tile::Cbl),
+            _ if neighbors.iter().filter(|n| **n == -1).count() == 3 => None,
+            _ if neighbors.iter().filter(|n| **n == -1).count() == 1
+                && neighbors.iter().filter(|n| **n == 1).count() == 1 =>
+            {
+                None
+            }
+            _ if neighbors.iter().filter(|n| **n == 0).count() >= 3 => None,
+            _ => {
+                dbg!(neighbors);
+                unimplemented!()
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct Puzzle {
-    line: Vec<()>,
+    // tiles: Vec<Vec<Tile>>,
+    tiles: HashMap<(isize, isize), Tile>,
+}
+
+impl Puzzle {
+    fn dump(&self) {
+        let max_i = self.tiles.iter().map(|(p, _)| p.0).max().unwrap();
+        let max_j = self.tiles.iter().map(|(p, _)| p.1).max().unwrap();
+        for i in 0..=max_i {
+            for j in 0..=max_j {
+                if let Some(t) = self.tiles.get(&(i, j)) {
+                    print!("{}", t.as_char());
+                } else {
+                    print!(" ");
+                }
+            }
+            println!();
+        }
+    }
+    fn evaluate(&self) -> usize {
+        self.tiles
+            .iter()
+            .map(|(p, t)| (p.0 + p.1 * 1000 + 1) as usize * t.to_cost())
+            .sum::<usize>()
+    }
 }
 
 mod parser {
     use {
+        super::Tile,
         crate::parser::parse_usize,
         winnow::{
             ModalResult, Parser,
@@ -34,10 +195,15 @@ mod parser {
         },
     };
 
-    fn parse_line(s: &mut &str) -> ModalResult<()> {
-        ().parse_next(s)
+    fn parse_tile(s: &mut &str) -> ModalResult<Tile> {
+        one_of(b".#|-|F7LJ")
+            .parse_next(s)
+            .and_then(|c| Tile::try_from(c))
     }
-    pub fn parse(s: &mut &str) -> ModalResult<Vec<()>> {
+    fn parse_line(s: &mut &str) -> ModalResult<Vec<Tile>> {
+        repeat(1.., parse_tile).parse_next(s)
+    }
+    pub fn parse(s: &mut &str) -> ModalResult<Vec<Vec<Tile>>> {
         separated(1.., parse_line, newline).parse_next(s)
     }
 }
@@ -45,10 +211,33 @@ mod parser {
 #[aoc(2026, 9)]
 impl AdventOfCode for Puzzle {
     fn prepare(&mut self, mut input: &str) -> Result<(), ParseError> {
-        self.line = parser::parse(&mut input)?;
+        let tiles = parser::parse(&mut input)?;
+        for (i, l) in tiles.iter().enumerate() {
+            for (j, t) in l.iter().enumerate() {
+                self.tiles.insert((i as isize, j as isize), *t);
+            }
+        }
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
+        let mut updated = true;
+        while updated {
+            updated = false;
+            let mut mapping = self.tiles.clone();
+            for (p, t) in self.tiles.iter() {
+                if let Some(c) = t.change(*p, &mapping) {
+                    updated = true;
+                    mapping.insert(*p, c);
+                } else {
+                    mapping.insert(*p, *t);
+                }
+                // mapping.insert(*p, t.change(*p, &mapping).unwrap_or(*t));
+            }
+            self.tiles = mapping;
+            self.dump();
+            dbg!(self.evaluate());
+            println!();
+        }
         1
     }
     fn part2(&mut self) -> Self::Output2 {
