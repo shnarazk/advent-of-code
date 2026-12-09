@@ -14,7 +14,7 @@ use {
     rustc_data_structures::fx::{FxHashMap, FxHasher},
     std::{
         cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap},
+        collections::{BinaryHeap, HashMap, HashSet},
         hash::BuildHasherDefault,
         mem::swap,
     },
@@ -85,6 +85,43 @@ impl Tile {
             Tile::Cal => 13,
         }
     }
+    fn invalid(&self, pos: (isize, isize), grid: &HashMap<(isize, isize), Tile>) -> bool {
+        if *self != Tile::Dmg {
+            return false;
+        }
+        let mut neighbors: [isize; 4] = [0; 4];
+        // upper
+        match grid.get(&(pos.0 - 1, pos.1)) {
+            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Car) | Some(Tile::Cal) => {
+                neighbors[0] = -1
+            }
+            Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Cbl) => neighbors[0] = 1,
+            _ => (),
+        }
+        match grid.get(&(pos.0 + 1, pos.1)) {
+            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Cbl) => {
+                neighbors[1] = -1
+            }
+            Some(Tile::Ver) | Some(Tile::Car) | Some(Tile::Cal) => neighbors[1] = 1,
+            _ => (),
+        }
+        match grid.get(&(pos.0, pos.1 - 1)) {
+            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbl) | Some(Tile::Cal) => {
+                neighbors[2] = -1
+            }
+            Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Car) => neighbors[2] = 1,
+            _ => (),
+        }
+        match grid.get(&(pos.0, pos.1 + 1)) {
+            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Car) => {
+                neighbors[3] = -1
+            }
+            Some(Tile::Hor) | Some(Tile::Cbl) | Some(Tile::Cal) => neighbors[3] = 1,
+            _ => (),
+        }
+        neighbors.iter().filter(|n| **n == -1).count() > 2
+            || neighbors.iter().filter(|n| **n == 1).count() > 2
+    }
     fn change(&self, pos: (isize, isize), grid: &HashMap<(isize, isize), Tile>) -> Option<Tile> {
         if *self != Tile::Dmg {
             return None;
@@ -154,7 +191,7 @@ impl Tile {
             }
             _ if neighbors.iter().filter(|n| **n == 0).count() >= 3 => None,
             _ => {
-                dbg!(neighbors);
+                // dbg!(neighbors);
                 // unimplemented!()
                 None
             }
@@ -162,7 +199,7 @@ impl Tile {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Puzzle {
     // tiles: Vec<Vec<Tile>>,
     tiles: HashMap<(isize, isize), Tile>,
@@ -189,10 +226,16 @@ impl Puzzle {
             .map(|(p, t)| (p.0 + p.1 * 1000 + 1) as usize * t.to_cost())
             .sum::<usize>()
     }
+    fn broken(&self) -> bool {
+        self.tiles.iter().any(|(p, t)| t.invalid(*p, &self.tiles))
+    }
     /// filled and single looped
-    fn filled(&self) -> bool {
+    /// - Some(false) : there's a small cycle; no chance to reach the goal
+    /// - Some(true) : found the solution
+    /// - None : continue to search
+    fn looping(&self, progress: &mut usize) -> Option<bool> {
         if !self.tiles.iter().all(|(_, t)| *t != Tile::Dmg) {
-            return false;
+            return None;
         }
         // check single looped
         let mut p = (0, 0);
@@ -244,13 +287,18 @@ impl Puzzle {
                 }
             }
             if p == (0, 0) {
-                self.dump();
-                return self.tiles.len()
+                // self.dump();
+                let diff = self.tiles.len()
                     - self.tiles.iter().filter(|(_, t)| **t == Tile::Obs).count()
-                    == dbg!(steps);
+                    - steps;
+                if *progress > steps {
+                    dbg!(steps);
+                    *progress = steps;
+                }
+                return Some(diff == 0);
             }
         }
-        false
+        None
     }
     fn candidate_positions(&self) -> Vec<(isize, isize)> {
         let mut cands: Vec<(isize, isize)> = Vec::new();
@@ -260,6 +308,8 @@ impl Puzzle {
             }
             cands.push(*p);
         }
+        cands.sort();
+        cands.truncate(1);
         cands
     }
     fn change2(&self, pos: (isize, isize)) -> Vec<Tile> {
@@ -293,9 +343,6 @@ impl Puzzle {
             Some(Tile::Hor) | Some(Tile::Cbl) | Some(Tile::Cal) => neighbors[3] = 1,
             _ => (),
         }
-        if pos == (1, 2) {
-            dbg!(neighbors);
-        }
         match neighbors {
             _ if neighbors.iter().filter(|n| **n == 1).count() >= 3 => vec![],
             [0, 0, 0, 0] => vec![
@@ -324,8 +371,10 @@ impl Puzzle {
             [0, 0, 1, -1] => vec![Tile::Cbl, Tile::Cal],
             [1, -1, 0, 0] => vec![Tile::Cal, Tile::Car],
             [-1, 1, 0, 0] => vec![Tile::Cbl, Tile::Cbr],
+            [0, -1, 0, 1] => vec![Tile::Hor, Tile::Car],
+            [0, 0, -1, 1] => vec![Tile::Cbr, Tile::Car],
             _ if neighbors.iter().filter(|n| **n == 0).count() < 3 => {
-                dbg!(neighbors);
+                // dbg!(neighbors);
                 // unreachable!()
                 vec![]
             }
@@ -392,23 +441,28 @@ impl AdventOfCode for Puzzle {
         let mut base = self.clone();
         let _ = base.part1();
         let mut to_visit: Vec<Puzzle> = vec![base];
+        let mut progress: usize = self.tiles.len();
         while let Some(p) = to_visit.pop() {
             for loc in p.candidate_positions() {
                 for q in p.change2(loc) {
                     let mut p1 = p.clone();
                     p1.tiles.insert(loc, q);
-                    // TODO: we need to distinguish no-change and unsat
                     let _ = p1.part1();
-                    if p1.filled() {
-                        p1.dump();
-                        return p1.evaluate();
+                    if p1.broken() {
+                        continue;
                     }
-                    // dbg!();
+                    if let Some(found) = p1.looping(&mut progress) {
+                        if found {
+                            p1.dump();
+                            return p1.evaluate();
+                        } else {
+                            continue;
+                        }
+                    }
                     to_visit.push(p1);
                 }
             }
-            break;
         }
-        1
+        unreachable!()
     }
 }
