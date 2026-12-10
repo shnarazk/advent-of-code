@@ -262,10 +262,10 @@ impl Puzzle {
         self.tiles.iter().any(|(p, t)| t.invalid(*p, &self.tiles))
     }
     /// filled and single looped
-    /// - Some(false) : there's a small cycle; no chance to reach the goal
-    /// - Some(true) : found the solution
-    /// - None : continue to search
-    fn looping(&self, progress: &mut usize) -> Option<bool> {
+    /// - Err(false) : there's a small cycle; no chance to reach the goal
+    /// - Err(true) : found the solution
+    /// - Ok(path_length) : continue to search
+    fn looping(&self, progress: &mut usize) -> Result<(usize, (isize, isize)), bool> {
         self.looping_from(self.start_from, self.start_dir, progress)
         // .or_else(|| self.looping_from((0, 0), Direction::NORTH, progress))
         // .or_else(|| self.looping_from((0, self.to_right), Direction::NORTH, progress))
@@ -279,10 +279,10 @@ impl Puzzle {
         start: (isize, isize),
         dir: Direction,
         progress: &mut usize,
-    ) -> Option<bool> {
-        if !self.tiles.iter().all(|(_, t)| *t != Tile::Dmg) {
-            return None;
-        }
+    ) -> Result<(usize, (isize, isize)), bool> {
+        // if !self.tiles.iter().all(|(_, t)| *t != Tile::Dmg) {
+        //     return None;
+        // }
         // check single looped
         let mut p = start;
         let mut d: Direction = dir;
@@ -290,7 +290,14 @@ impl Puzzle {
         for steps in 1.. {
             // dbg!(p);
             match self.tiles.get(&p).expect("impossible") {
-                Tile::Obs | Tile::Dmg => unreachable!(),
+                Tile::Obs => unreachable!(),
+                Tile::Dmg => {
+                    if *progress < steps {
+                        dbg!(steps);
+                        *progress = steps;
+                    }
+                    return Ok((steps, p));
+                }
                 Tile::Ver if d == Direction::NORTH => p = p.add(d.as_vec2()),
                 Tile::Ver if d == Direction::SOUTH => p = p.add(d.as_vec2()),
                 Tile::Hor if d == Direction::EAST => p = p.add(d.as_vec2()),
@@ -337,18 +344,14 @@ impl Puzzle {
                 let diff = self.tiles.len()
                     - self.tiles.iter().filter(|(_, t)| **t == Tile::Obs).count()
                     - steps;
-                if *progress > diff {
-                    dbg!(diff);
-                    *progress = diff;
-                }
-                return Some(diff == 0);
+                return Err(diff == 0);
             }
             if visited.contains(&p) {
-                return Some(false);
+                return Err(false);
             }
             visited.insert(p);
         }
-        None
+        unreachable!()
     }
     fn candidate_positions(&self) -> Vec<(isize, isize)> {
         let mut cands: Vec<(isize, isize)> = Vec::new();
@@ -363,6 +366,7 @@ impl Puzzle {
         cands
     }
     fn change2(&self, pos: (isize, isize)) -> Vec<Tile> {
+        assert_eq!(self.tiles.get(&pos).unwrap(), &Tile::Dmg);
         let mut neighbors: [isize; 4] = [0; 4];
         // upper
         match self.tiles.get(&(pos.0 - 1, pos.1)) {
@@ -423,12 +427,15 @@ impl Puzzle {
             [-1, 1, 0, 0] => vec![Tile::Cbl, Tile::Cbr],
             [0, -1, 0, 1] => vec![Tile::Hor, Tile::Car],
             [0, 0, -1, 1] => vec![Tile::Cbr, Tile::Car],
-            _ if neighbors.iter().filter(|n| **n == 0).count() < 3 => {
-                // dbg!(neighbors);
-                // unreachable!()
-                vec![]
+            // _ if neighbors.iter().filter(|n| **n == 0).count() < 3 => {
+            //     dbg!(neighbors);
+            //     // unreachable!()
+            //     vec![]
+            // }
+            _ => {
+                dbg!(neighbors);
+                unreachable!()
             }
-            _ => unreachable!(),
         }
     }
 }
@@ -495,7 +502,7 @@ impl AdventOfCode for Puzzle {
         base.set_priority();
         let mut to_visit: BinaryHeap<Puzzle> = BinaryHeap::new();
         to_visit.push(base);
-        let mut progress: usize = self.tiles.len();
+        let mut progress: usize = 0;
         let mut visited: HashSet<usize> = HashSet::new();
         while let Some(p) = to_visit.pop() {
             for loc in p.candidate_positions() {
@@ -508,21 +515,25 @@ impl AdventOfCode for Puzzle {
                     if p1.broken() {
                         continue;
                     }
-                    if let Some(found) = p1.looping(&mut progress) {
-                        if found {
+                    match p1.looping(&mut progress) {
+                        Ok((n, p)) => {
+                            p1.filled = n;
+                            let sig = p1.evaluate();
+                            if visited.contains(&sig) {
+                                continue;
+                            }
+                            // visited.insert(sig);
+                            to_visit.push(p1);
+                            if 100_000 < to_visit.len() {
+                                panic!();
+                            }
+                        }
+                        Err(false) => continue,
+                        Err(true) => {
                             p1.dump();
                             return p1.evaluate();
-                        } else {
-                            continue;
                         }
                     }
-                    p1.set_priority();
-                    let sig = p1.evaluate();
-                    if visited.contains(&sig) {
-                        continue;
-                    }
-                    visited.insert(sig);
-                    to_visit.push(p1);
                 }
             }
         }
