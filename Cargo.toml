@@ -13,6 +13,7 @@ path = "src/bin/adventofcode.rs"
 
 [dependencies]
 aoc_macro = { version = "^0.3", path = "aoc_macro" }
+bitflags = "^2.13"
 clap = { version = "^4.6", features = ["derive"] }
 itertools = { version = "^0.15" }
 md-5 = { version = "^0.11", optional = true }

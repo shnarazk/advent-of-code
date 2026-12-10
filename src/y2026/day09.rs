@@ -11,10 +11,11 @@ use {
             GeometricMath,
         },
     },
+    bitflags::bitflags,
     rustc_data_structures::fx::{FxHashMap, FxHasher},
     std::{
         cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap, HashSet},
+        collections::{BinaryHeap, HashMap, HashSet, VecDeque},
         hash::BuildHasherDefault,
         mem::swap,
     },
@@ -208,6 +209,358 @@ impl Tile {
                 None
             }
         }
+    }
+}
+
+bitflags! {
+    /// Set of the tile kinds
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct TileDomain: u8 {
+        const VER = 0b0000_0001;
+        const HOR = 0b0000_0010;
+        const CBR = 0b0000_0100;
+        const CBL = 0b0000_1000;
+        const CAR = 0b0001_0000;
+        const CAL = 0b0010_0000;
+    }
+}
+
+/// Each trace shape: its domain bit, the directions it connects (bit `d` set means
+/// direction `d`, with N=0, E=1, S=2, W=3), and the `Tile` it is printed as.
+const SHAPES: [(TileDomain, u8, Tile); 6] = [
+    (TileDomain::VER, 0b0101, Tile::Ver), // N, S
+    (TileDomain::HOR, 0b1010, Tile::Hor), // E, W
+    (TileDomain::CBR, 0b0110, Tile::Cbr), // S, E
+    (TileDomain::CBL, 0b1100, Tile::Cbl), // S, W
+    (TileDomain::CAR, 0b0011, Tile::Car), // N, E
+    (TileDomain::CAL, 0b1001, Tile::Cal), // N, W
+];
+
+/// Row and column offsets for the directions N, E, S, W.
+const DIRS: [(isize, isize); 4] = [(-1, 0), (0, 1), (1, 0), (0, -1)];
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+enum Cell {
+    #[default]
+    Obstacle,
+    Trace(TileDomain),
+}
+
+// Flat index: `row * width + col`.
+type Pos = usize;
+
+#[derive(Clone, Copy, Debug)]
+struct Grid {
+    width: usize,
+    height: usize,
+}
+
+/// Undo record: the value a cell had before it was changed.
+#[derive(Clone, Copy, Debug)]
+struct TrailEntry {
+    pos: Pos,
+    old: Cell,
+}
+
+/// One DFS decision point.
+#[derive(Clone, Copy, Debug)]
+struct Frame {
+    /// The cell chosen for branching.
+    pos: Pos,
+    /// Trail length before this decision, so backtracking can roll back to it.
+    mark: usize,
+    /// Shapes not yet tried for `pos`.
+    untried: TileDomain,
+}
+
+/// Search state. `cells` is the domain table; `trail` and `frames` make it undoable.
+#[derive(Debug)]
+struct Search {
+    grid: Grid,
+    cells: Vec<Cell>,
+    trail: Vec<TrailEntry>,
+    frames: Vec<Frame>,
+    /// Cells whose domain just changed; transient, used only during propagation.
+    queue: VecDeque<Pos>,
+    /// Number of trace cells (non-obstacles); a loop must cover all of them.
+    total: usize,
+}
+
+impl Search {
+    fn new(puzzle: &Puzzle) -> Self {
+        let width = (puzzle.to_right + 1) as usize;
+        let height = (puzzle.to_bottom + 1) as usize;
+        let mut cells = vec![Cell::Obstacle; width * height];
+        for (&(r, c), tile) in &puzzle.tiles {
+            cells[r as usize * width + c as usize] = match tile {
+                Tile::Obs => Cell::Obstacle,
+                Tile::Dmg => Cell::Trace(TileDomain::all()),
+                t => Cell::Trace(SHAPES.iter().find(|s| s.2 == *t).unwrap().0),
+            };
+        }
+        let total = cells.iter().filter(|c| matches!(c, Cell::Trace(_))).count();
+        Search {
+            grid: Grid { width, height },
+            cells,
+            trail: Vec::new(),
+            frames: Vec::new(),
+            queue: VecDeque::new(),
+            total,
+        }
+    }
+
+    /// Neighbour of `p` in direction `d`, or `None` past the board edge.
+    fn neighbor(&self, p: Pos, d: usize) -> Option<Pos> {
+        let (w, h) = (self.grid.width as isize, self.grid.height as isize);
+        let (r, c) = (p as isize / w, p as isize % w);
+        let (nr, nc) = (r + DIRS[d].0, c + DIRS[d].1);
+        if (0..h).contains(&nr) && (0..w).contains(&nc) {
+            Some((nr * w + nc) as usize)
+        } else {
+            None
+        }
+    }
+
+    /// The connections of a cell whose domain is a single shape.
+    fn fixed_mask(&self, p: Pos) -> Option<u8> {
+        match self.cells[p] {
+            Cell::Obstacle => None,
+            Cell::Trace(dom) => SHAPES.iter().find(|s| s.0 == dom).map(|s| s.1),
+        }
+    }
+
+    /// Whether a neighbour `n`, seen from direction `d`, can meet a connection that is `want`.
+    /// Obstacles and the board edge have no connections.
+    fn supported(&self, n: Option<Pos>, d: usize, want: bool) -> bool {
+        match n.map(|q| self.cells[q]) {
+            Some(Cell::Trace(dom)) => SHAPES
+                .iter()
+                .any(|&(bit, mask, _)| dom.contains(bit) && ((mask >> d) & 1 == 1) == want),
+            _ => !want,
+        }
+    }
+
+    /// Shapes in `dom` that every neighbour can match (arc consistency for cell `p`).
+    fn revise(&self, p: Pos, dom: TileDomain) -> TileDomain {
+        let mut keep = dom;
+        for &(bit, mask, _) in SHAPES.iter() {
+            if !dom.contains(bit) {
+                continue;
+            }
+            let consistent = (0..4).all(|d| {
+                let want = (mask >> d) & 1 == 1;
+                self.supported(self.neighbor(p, d), (d + 2) % 4, want)
+            });
+            if !consistent {
+                keep.remove(bit);
+            }
+        }
+        keep
+    }
+
+    /// Overwrites a cell, recording the old value on the trail.
+    fn set(&mut self, p: Pos, cell: Cell) {
+        self.trail.push(TrailEntry { pos: p, old: self.cells[p] });
+        self.cells[p] = cell;
+    }
+
+    /// Rolls back every change made after the trail had length `mark`.
+    fn undo_to(&mut self, mark: usize) {
+        for e in self.trail.drain(mark..).rev() {
+            self.cells[e.pos] = e.old;
+        }
+        self.queue.clear();
+    }
+
+    /// Runs the queue until no domain changes. Returns `false` on a contradiction.
+    fn propagate(&mut self) -> bool {
+        while let Some(p) = self.queue.pop_front() {
+            let Cell::Trace(dom) = self.cells[p] else {
+                continue;
+            };
+            let next = self.revise(p, dom);
+            if next == dom {
+                continue;
+            }
+            if next.is_empty() {
+                self.queue.clear();
+                return false;
+            }
+            self.set(p, Cell::Trace(next));
+            for d in 0..4 {
+                if let Some(q) = self.neighbor(p, d) {
+                    if matches!(self.cells[q], Cell::Trace(_)) {
+                        self.queue.push_back(q);
+                    }
+                }
+            }
+        }
+        true
+    }
+
+    fn propagate_all(&mut self) -> bool {
+        for p in 0..self.cells.len() {
+            if matches!(self.cells[p], Cell::Trace(_)) {
+                self.queue.push_back(p);
+            }
+        }
+        self.propagate()
+    }
+
+    /// `false` if a fully fixed cycle exists that does not cover every trace cell.
+    fn loops_ok(&self) -> bool {
+        let mut visited = vec![false; self.cells.len()];
+        for start in 0..self.cells.len() {
+            if visited[start] {
+                continue;
+            }
+            let Some(mask) = self.fixed_mask(start) else {
+                continue;
+            };
+            // Walk forward from `start` until the chain ends or returns to `start`.
+            let mut cur = start;
+            let mut out = mask.trailing_zeros() as usize;
+            let mut len = 0;
+            loop {
+                visited[cur] = true;
+                len += 1;
+                let Some(next) = self.neighbor(cur, out) else {
+                    break;
+                };
+                let back = (out + 2) % 4;
+                let Some(next_mask) = self.fixed_mask(next) else {
+                    break;
+                };
+                if (next_mask >> back) & 1 == 0 {
+                    break;
+                }
+                if next == start {
+                    if len != self.total {
+                        return false;
+                    }
+                    break;
+                }
+                if visited[next] {
+                    break;
+                }
+                cur = next;
+                out = (next_mask & !(1 << back)).trailing_zeros() as usize;
+            }
+        }
+        true
+    }
+
+    /// Directions a cell may still connect to, as the union over its candidate shapes.
+    fn possible_dirs(&self, p: Pos) -> u8 {
+        match self.cells[p] {
+            Cell::Obstacle => 0,
+            Cell::Trace(dom) => SHAPES
+                .iter()
+                .filter(|s| dom.contains(s.0))
+                .fold(0, |acc, s| acc | s.1),
+        }
+    }
+
+    /// `false` if the possible links no longer connect all trace cells into one piece.
+    fn connected_ok(&self) -> bool {
+        let Some(start) = self.cells.iter().position(|c| matches!(c, Cell::Trace(_))) else {
+            return true;
+        };
+        let mut visited = vec![false; self.cells.len()];
+        let mut stack = vec![start];
+        visited[start] = true;
+        let mut count = 0;
+        while let Some(p) = stack.pop() {
+            count += 1;
+            let dirs = self.possible_dirs(p);
+            for d in 0..4 {
+                if (dirs >> d) & 1 == 0 {
+                    continue;
+                }
+                let Some(q) = self.neighbor(p, d) else {
+                    continue;
+                };
+                let back = (d + 2) % 4;
+                if !visited[q] && (self.possible_dirs(q) >> back) & 1 == 1 {
+                    visited[q] = true;
+                    stack.push(q);
+                }
+            }
+        }
+        count == self.total
+    }
+
+    /// Structural checks that every search node must pass.
+    fn consistent(&self) -> bool {
+        self.loops_ok() && self.connected_ok()
+    }
+
+    /// The undetermined cell with the fewest candidates (ties: first in row-major order).
+    fn pick_branch(&self) -> Option<(Pos, TileDomain)> {
+        let mut best: Option<(u32, Pos, TileDomain)> = None;
+        for (p, cell) in self.cells.iter().enumerate() {
+            let Cell::Trace(dom) = *cell else {
+                continue;
+            };
+            let n = dom.bits().count_ones();
+            if n > 1 && best.is_none_or(|(b, _, _)| n < b) {
+                best = Some((n, p, dom));
+            }
+        }
+        best.map(|(_, p, dom)| (p, dom))
+    }
+
+    /// Depth-first search with trail-based undo. Returns `true` when every cell is fixed
+    /// and the fixed connections form one loop through all trace cells.
+    fn solve(&mut self) -> bool {
+        let mut ok = self.propagate_all() && self.consistent();
+        loop {
+            if ok {
+                match self.pick_branch() {
+                    None => return true,
+                    Some((pos, untried)) => self.frames.push(Frame {
+                        pos,
+                        mark: self.trail.len(),
+                        untried,
+                    }),
+                }
+            }
+            // Take the next untried shape of the innermost frame; pop exhausted frames.
+            loop {
+                let Some(top) = self.frames.last().copied() else {
+                    return false;
+                };
+                self.undo_to(top.mark);
+                let Some(&(bit, _, _)) = SHAPES.iter().find(|s| top.untried.contains(s.0)) else {
+                    self.frames.pop();
+                    continue;
+                };
+                self.frames.last_mut().unwrap().untried.remove(bit);
+                self.set(top.pos, Cell::Trace(bit));
+                self.queue.push_back(top.pos);
+                ok = self.propagate() && self.consistent();
+                break;
+            }
+        }
+    }
+
+    fn to_tiles(&self) -> HashMap<(isize, isize), Tile> {
+        let w = self.grid.width;
+        self.cells
+            .iter()
+            .enumerate()
+            .map(|(p, cell)| {
+                let pos = ((p / w) as isize, (p % w) as isize);
+                let tile = match cell {
+                    Cell::Obstacle => Tile::Obs,
+                    Cell::Trace(dom) => SHAPES
+                        .iter()
+                        .find(|s| s.0 == *dom)
+                        .map_or(Tile::Dmg, |s| s.2),
+                };
+                (pos, tile)
+            })
+            .collect()
     }
 }
 
@@ -497,46 +850,11 @@ impl AdventOfCode for Puzzle {
         self.evaluate()
     }
     fn part2(&mut self) -> Self::Output2 {
-        let mut base = self.clone();
-        let _ = base.part1();
-        base.set_priority();
-        let mut to_visit: BinaryHeap<Puzzle> = BinaryHeap::new();
-        to_visit.push(base);
-        let mut progress: usize = 0;
-        let mut visited: HashSet<usize> = HashSet::new();
-        while let Some(p) = to_visit.pop() {
-            for loc in p.candidate_positions() {
-                for q in p.change2(loc) {
-                    let mut p1 = p.clone();
-                    p1.tiles.insert(loc, q);
-                    p1.start_from = loc;
-                    p1.start_dir = q.entering_direction();
-                    let _ = p1.part1();
-                    if p1.broken() {
-                        continue;
-                    }
-                    match p1.looping(&mut progress) {
-                        Ok((n, p)) => {
-                            p1.filled = n;
-                            let sig = p1.evaluate();
-                            if visited.contains(&sig) {
-                                continue;
-                            }
-                            // visited.insert(sig);
-                            to_visit.push(p1);
-                            if 100_000 < to_visit.len() {
-                                panic!();
-                            }
-                        }
-                        Err(false) => continue,
-                        Err(true) => {
-                            p1.dump();
-                            return p1.evaluate();
-                        }
-                    }
-                }
-            }
+        let mut search = Search::new(self);
+        if !search.solve() {
+            panic!("no single loop covers every trace");
         }
-        unreachable!()
+        self.tiles = search.to_tiles();
+        self.evaluate()
     }
 }
