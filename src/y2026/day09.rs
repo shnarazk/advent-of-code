@@ -1,28 +1,15 @@
 //! <https://adventofcode.com/2026/day/9>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
 use {
     crate::{
         framework::{AdventOfCode, ParseError, aoc},
-        geometric::{
-            DIRECTIONS, Dim2,
-            Direction::{self, SOUTH, WEST},
-            GeometricMath,
-        },
+        geometric::Direction::{self},
     },
     bitflags::bitflags,
-    rustc_data_structures::fx::{FxHashMap, FxHasher},
-    std::{
-        cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap, HashSet, VecDeque},
-        hash::BuildHasherDefault,
-        mem::swap,
-    },
+    std::collections::{HashMap, VecDeque},
     winnow::error::{ContextError, ErrMode, Needed},
 };
 
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 enum Tile {
     /// obstruction
     #[default]
@@ -62,6 +49,7 @@ impl TryFrom<char> for Tile {
 }
 
 impl Tile {
+    #[allow(dead_code)]
     fn as_char(&self) -> char {
         match self {
             Tile::Obs => '#',
@@ -72,18 +60,6 @@ impl Tile {
             Tile::Cbl => '7',
             Tile::Car => 'L',
             Tile::Cal => 'J',
-        }
-    }
-    fn entering_direction(&self) -> Direction {
-        match self {
-            Tile::Obs => unreachable!(),
-            Tile::Dmg => unreachable!(),
-            Tile::Ver => Direction::SOUTH,
-            Tile::Hor => Direction::EAST,
-            Tile::Cbr => Direction::NORTH,
-            Tile::Cbl => Direction::NORTH,
-            Tile::Car => Direction::SOUTH,
-            Tile::Cal => Direction::SOUTH,
         }
     }
     fn to_cost(&self) -> usize {
@@ -98,43 +74,7 @@ impl Tile {
             Tile::Cal => 13,
         }
     }
-    fn invalid(&self, pos: (isize, isize), grid: &HashMap<(isize, isize), Tile>) -> bool {
-        if *self != Tile::Dmg {
-            return false;
-        }
-        let mut neighbors: [isize; 4] = [0; 4];
-        // upper
-        match grid.get(&(pos.0 - 1, pos.1)) {
-            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Car) | Some(Tile::Cal) => {
-                neighbors[0] = -1
-            }
-            Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Cbl) => neighbors[0] = 1,
-            _ => (),
-        }
-        match grid.get(&(pos.0 + 1, pos.1)) {
-            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Cbl) => {
-                neighbors[1] = -1
-            }
-            Some(Tile::Ver) | Some(Tile::Car) | Some(Tile::Cal) => neighbors[1] = 1,
-            _ => (),
-        }
-        match grid.get(&(pos.0, pos.1 - 1)) {
-            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbl) | Some(Tile::Cal) => {
-                neighbors[2] = -1
-            }
-            Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Car) => neighbors[2] = 1,
-            _ => (),
-        }
-        match grid.get(&(pos.0, pos.1 + 1)) {
-            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Car) => {
-                neighbors[3] = -1
-            }
-            Some(Tile::Hor) | Some(Tile::Cbl) | Some(Tile::Cal) => neighbors[3] = 1,
-            _ => (),
-        }
-        neighbors.iter().filter(|n| **n == -1).count() > 2
-            || neighbors.iter().filter(|n| **n == 1).count() > 2
-    }
+
     fn change(&self, pos: (isize, isize), grid: &HashMap<(isize, isize), Tile>) -> Option<Tile> {
         if *self != Tile::Dmg {
             return None;
@@ -255,35 +195,13 @@ struct Grid {
     height: usize,
 }
 
-/// Undo record: the value a cell had before it was changed.
-#[derive(Clone, Copy, Debug)]
-struct TrailEntry {
-    pos: Pos,
-    old: Cell,
-}
-
-/// One DFS decision point.
-#[derive(Clone, Copy, Debug)]
-struct Frame {
-    /// The cell chosen for branching.
-    pos: Pos,
-    /// Trail length before this decision, so backtracking can roll back to it.
-    mark: usize,
-    /// Shapes not yet tried for `pos`.
-    untried: TileDomain,
-}
-
-/// Search state. `cells` is the domain table; `trail` and `frames` make it undoable.
+/// Search state. `cells` is the domain table.
 #[derive(Debug)]
 struct Search {
     grid: Grid,
     cells: Vec<Cell>,
-    trail: Vec<TrailEntry>,
-    frames: Vec<Frame>,
     /// Cells whose domain just changed; transient, used only during propagation.
     queue: VecDeque<Pos>,
-    /// Number of trace cells (non-obstacles); a loop must cover all of them.
-    total: usize,
 }
 
 impl Search {
@@ -298,17 +216,12 @@ impl Search {
                 t => Cell::Trace(SHAPES.iter().find(|s| s.2 == *t).unwrap().0),
             };
         }
-        let total = cells.iter().filter(|c| matches!(c, Cell::Trace(_))).count();
         Search {
             grid: Grid { width, height },
             cells,
-            trail: Vec::new(),
-            frames: Vec::new(),
             queue: VecDeque::new(),
-            total,
         }
     }
-
     /// Neighbour of `p` in direction `d`, or `None` past the board edge.
     fn neighbor(&self, p: Pos, d: usize) -> Option<Pos> {
         let (w, h) = (self.grid.width as isize, self.grid.height as isize);
@@ -320,7 +233,6 @@ impl Search {
             None
         }
     }
-
     /// The connections of a cell whose domain is a single shape.
     fn fixed_mask(&self, p: Pos) -> Option<u8> {
         match self.cells[p] {
@@ -328,7 +240,6 @@ impl Search {
             Cell::Trace(dom) => SHAPES.iter().find(|s| s.0 == dom).map(|s| s.1),
         }
     }
-
     /// Whether a neighbour `n`, seen from direction `d`, can meet a connection that is `want`.
     /// Obstacles and the board edge have no connections.
     fn supported(&self, n: Option<Pos>, d: usize, want: bool) -> bool {
@@ -357,21 +268,10 @@ impl Search {
         }
         keep
     }
-
-    /// Overwrites a cell, recording the old value on the trail.
+    /// Overwrites a cell.
     fn set(&mut self, p: Pos, cell: Cell) {
-        self.trail.push(TrailEntry { pos: p, old: self.cells[p] });
         self.cells[p] = cell;
     }
-
-    /// Rolls back every change made after the trail had length `mark`.
-    fn undo_to(&mut self, mark: usize) {
-        for e in self.trail.drain(mark..).rev() {
-            self.cells[e.pos] = e.old;
-        }
-        self.queue.clear();
-    }
-
     /// Runs the queue until no domain changes. Returns `false` on a contradiction.
     fn propagate(&mut self) -> bool {
         while let Some(p) = self.queue.pop_front() {
@@ -397,7 +297,6 @@ impl Search {
         }
         true
     }
-
     fn propagate_all(&mut self) -> bool {
         for p in 0..self.cells.len() {
             if matches!(self.cells[p], Cell::Trace(_)) {
@@ -455,7 +354,7 @@ impl Search {
         let mut loops = self.loop_count();
         const RADIUS: isize = 3;
         const LEAF_CAP: usize = 200;
-        for round in 0..rounds {
+        for _ in 0..rounds {
             if loops == 1 {
                 return true;
             }
@@ -465,7 +364,8 @@ impl Search {
                 .iter()
                 .copied()
                 .filter(|&(p, _)| {
-                    ((p / w) as isize - cr).abs() <= RADIUS && ((p % w) as isize - cc).abs() <= RADIUS
+                    ((p / w) as isize - cr).abs() <= RADIUS
+                        && ((p % w) as isize - cc).abs() <= RADIUS
                 })
                 .collect();
             let saved: Vec<Cell> = win.iter().map(|&(p, _)| self.cells[p]).collect();
@@ -475,7 +375,15 @@ impl Search {
             }
             let mut leaves = 0;
             let mut best: (usize, Vec<TileDomain>, usize) = (usize::MAX, Vec::new(), 0);
-            self.enumerate(&win, 0, &mut decided, &mut leaves, LEAF_CAP, &mut best, &mut rng);
+            self.enumerate(
+                &win,
+                0,
+                &mut decided,
+                &mut leaves,
+                LEAF_CAP,
+                &mut best,
+                &mut rng,
+            );
             if !best.1.is_empty() && best.0 <= loops {
                 for (&(p, _), &b) in win.iter().zip(best.1.iter()) {
                     self.cells[p] = Cell::Trace(b);
@@ -489,7 +397,6 @@ impl Search {
         }
         false
     }
-
     /// Exhaustively assigns `win` cells consistently with already-decided neighbours, and
     /// keeps the assignment with the fewest global loops in `best`.
     fn enumerate(
@@ -536,7 +443,8 @@ impl Search {
                     None => want == 0,
                     Some(q) => {
                         !decided[q] || {
-                            let other = self.fixed_mask(q).map_or(0, |qm| (qm >> ((d + 2) % 4)) & 1);
+                            let other =
+                                self.fixed_mask(q).map_or(0, |qm| (qm >> ((d + 2) % 4)) & 1);
                             want == other
                         }
                     }
@@ -551,7 +459,6 @@ impl Search {
             }
         }
     }
-
     fn xorshift(state: &mut u64) -> u64 {
         let mut x = *state;
         x ^= x << 13;
@@ -560,12 +467,14 @@ impl Search {
         *state = x;
         x
     }
-
     /// The single-shape candidates in `dom`.
     fn options(dom: TileDomain) -> Vec<TileDomain> {
-        SHAPES.iter().map(|s| s.0).filter(|b| dom.contains(*b)).collect()
+        SHAPES
+            .iter()
+            .map(|s| s.0)
+            .filter(|b| dom.contains(*b))
+            .collect()
     }
-
     /// Connections that cell `p` is in conflict on: directions where its link and its
     /// neighbour's reciprocal link disagree. Obstacles and the edge count as no link.
     fn cost_at(&self, p: Pos) -> usize {
@@ -583,7 +492,6 @@ impl Search {
             })
             .count()
     }
-
     /// Cost of `p` and its four neighbours: the only terms a change at `p` affects.
     fn local_cost(&self, p: Pos) -> usize {
         let mut s = self.cost_at(p);
@@ -594,11 +502,9 @@ impl Search {
         }
         s
     }
-
     fn total_cost(&self) -> usize {
         (0..self.cells.len()).map(|p| self.cost_at(p)).sum()
     }
-
     /// Shape for `p` that minimises its local cost, ties broken at random.
     fn best_shape(&mut self, p: Pos, dom: TileDomain, rng: &mut u64) -> TileDomain {
         let old = self.cells[p];
@@ -618,7 +524,6 @@ impl Search {
         self.cells[p] = old;
         ties[Self::xorshift(rng) as usize % ties.len()]
     }
-
     /// Number of cycles in the graph of links that both endpoints agree on.
     fn loop_count(&self) -> usize {
         let mut visited = vec![false; self.cells.len()];
@@ -651,7 +556,6 @@ impl Search {
         }
         count
     }
-
     fn to_tiles(&self) -> HashMap<(isize, isize), Tile> {
         let w = self.grid.width;
         self.cells
@@ -674,7 +578,6 @@ impl Search {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Puzzle {
-    // tiles: Vec<Vec<Tile>>,
     tiles: HashMap<(isize, isize), Tile>,
     to_right: isize,
     to_bottom: isize,
@@ -683,22 +586,11 @@ pub struct Puzzle {
     filled: usize,
 }
 
-impl PartialOrd for Puzzle {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.filled.cmp(&other.filled))
-    }
-}
-
-impl Ord for Puzzle {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.filled.cmp(&other.filled)
-    }
-}
-
 impl Puzzle {
+    #[allow(dead_code)]
     fn dump(&self) {
-        let max_i = self.tiles.iter().map(|(p, _)| p.0).max().unwrap();
-        let max_j = self.tiles.iter().map(|(p, _)| p.1).max().unwrap();
+        let max_i = self.tiles.keys().map(|p| p.0).max().unwrap();
+        let max_j = self.tiles.keys().map(|p| p.1).max().unwrap();
         for i in 0..=max_i {
             for j in 0..=max_j {
                 if let Some(t) = self.tiles.get(&(i, j)) {
@@ -710,213 +602,27 @@ impl Puzzle {
             println!();
         }
     }
-    fn set_priority(&mut self) {
-        self.filled = self.tiles.iter().filter(|(_, t)| **t != Tile::Dmg).count();
-    }
     fn evaluate(&self) -> usize {
         self.tiles
             .iter()
             .map(|(p, t)| (p.0 + p.1 * 1000 + 1) as usize * t.to_cost())
             .sum::<usize>()
     }
-    fn broken(&self) -> bool {
-        self.tiles.iter().any(|(p, t)| t.invalid(*p, &self.tiles))
-    }
-    /// filled and single looped
-    /// - Err(false) : there's a small cycle; no chance to reach the goal
-    /// - Err(true) : found the solution
-    /// - Ok(path_length) : continue to search
-    fn looping(&self, progress: &mut usize) -> Result<(usize, (isize, isize)), bool> {
-        self.looping_from(self.start_from, self.start_dir, progress)
-        // .or_else(|| self.looping_from((0, 0), Direction::NORTH, progress))
-        // .or_else(|| self.looping_from((0, self.to_right), Direction::NORTH, progress))
-        // .or_else(|| self.looping_from((self.to_bottom, 0), Direction::SOUTH, progress))
-        // .or_else(|| {
-        //     self.looping_from((self.to_bottom, self.to_right), Direction::SOUTH, progress)
-        // })
-    }
-    fn looping_from(
-        &self,
-        start: (isize, isize),
-        dir: Direction,
-        progress: &mut usize,
-    ) -> Result<(usize, (isize, isize)), bool> {
-        // if !self.tiles.iter().all(|(_, t)| *t != Tile::Dmg) {
-        //     return None;
-        // }
-        // check single looped
-        let mut p = start;
-        let mut d: Direction = dir;
-        let mut visited: HashSet<(isize, isize)> = HashSet::new();
-        for steps in 1.. {
-            // dbg!(p);
-            match self.tiles.get(&p).expect("impossible") {
-                Tile::Obs => unreachable!(),
-                Tile::Dmg => {
-                    if *progress < steps {
-                        dbg!(steps);
-                        *progress = steps;
-                    }
-                    return Ok((steps, p));
-                }
-                Tile::Ver if d == Direction::NORTH => p = p.add(d.as_vec2()),
-                Tile::Ver if d == Direction::SOUTH => p = p.add(d.as_vec2()),
-                Tile::Hor if d == Direction::EAST => p = p.add(d.as_vec2()),
-                Tile::Hor if d == Direction::WEST => p = p.add(d.as_vec2()),
-                Tile::Cbr if d == Direction::NORTH => {
-                    d = Direction::EAST;
-                    p = p.add(d.as_vec2());
-                }
-                Tile::Cbr if d == Direction::WEST => {
-                    d = Direction::SOUTH;
-                    p = p.add(d.as_vec2());
-                }
-                Tile::Cbl if d == Direction::NORTH => {
-                    d = Direction::WEST;
-                    p = p.add(d.as_vec2());
-                }
-                Tile::Cbl if d == Direction::EAST => {
-                    d = Direction::SOUTH;
-                    p = p.add(d.as_vec2());
-                }
-                Tile::Car if d == Direction::SOUTH => {
-                    d = Direction::EAST;
-                    p = p.add(d.as_vec2());
-                }
-                Tile::Car if d == Direction::WEST => {
-                    d = Direction::NORTH;
-                    p = p.add(d.as_vec2());
-                }
-                Tile::Cal if d == Direction::SOUTH => {
-                    d = Direction::WEST;
-                    p = p.add(d.as_vec2());
-                }
-                Tile::Cal if d == Direction::EAST => {
-                    d = Direction::NORTH;
-                    p = p.add(d.as_vec2());
-                }
-                t => {
-                    self.dump();
-                    dbg!(p, t, d);
-                    unreachable!()
-                }
-            }
-            if p == start {
-                let diff = self.tiles.len()
-                    - self.tiles.iter().filter(|(_, t)| **t == Tile::Obs).count()
-                    - steps;
-                return Err(diff == 0);
-            }
-            if visited.contains(&p) {
-                return Err(false);
-            }
-            visited.insert(p);
-        }
-        unreachable!()
-    }
-    fn candidate_positions(&self) -> Vec<(isize, isize)> {
-        let mut cands: Vec<(isize, isize)> = Vec::new();
-        for (p, t) in self.tiles.iter() {
-            if *t != Tile::Dmg {
-                continue;
-            }
-            cands.push(*p);
-        }
-        cands.sort();
-        cands.truncate(1);
-        cands
-    }
-    fn change2(&self, pos: (isize, isize)) -> Vec<Tile> {
-        assert_eq!(self.tiles.get(&pos).unwrap(), &Tile::Dmg);
-        let mut neighbors: [isize; 4] = [0; 4];
-        // upper
-        match self.tiles.get(&(pos.0 - 1, pos.1)) {
-            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Car) | Some(Tile::Cal) => {
-                neighbors[0] = -1
-            }
-            Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Cbl) => neighbors[0] = 1,
-            _ => (),
-        }
-        match self.tiles.get(&(pos.0 + 1, pos.1)) {
-            None | Some(Tile::Obs) | Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Cbl) => {
-                neighbors[1] = -1
-            }
-            Some(Tile::Ver) | Some(Tile::Car) | Some(Tile::Cal) => neighbors[1] = 1,
-            _ => (),
-        }
-        match self.tiles.get(&(pos.0, pos.1 - 1)) {
-            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbl) | Some(Tile::Cal) => {
-                neighbors[2] = -1
-            }
-            Some(Tile::Hor) | Some(Tile::Cbr) | Some(Tile::Car) => neighbors[2] = 1,
-            _ => (),
-        }
-        match self.tiles.get(&(pos.0, pos.1 + 1)) {
-            None | Some(Tile::Obs) | Some(Tile::Ver) | Some(Tile::Cbr) | Some(Tile::Car) => {
-                neighbors[3] = -1
-            }
-            Some(Tile::Hor) | Some(Tile::Cbl) | Some(Tile::Cal) => neighbors[3] = 1,
-            _ => (),
-        }
-        match neighbors {
-            _ if neighbors.iter().filter(|n| **n == 1).count() >= 3 => vec![],
-            [0, 0, 0, 0] => vec![
-                Tile::Ver,
-                Tile::Hor,
-                Tile::Cbr,
-                Tile::Cbl,
-                Tile::Car,
-                Tile::Cal,
-            ],
-            [0, 0, -1, 0] => vec![Tile::Ver, Tile::Cbr, Tile::Car],
-            [0, 0, 0, 1] => vec![Tile::Hor, Tile::Cbr, Tile::Car],
-            [0, 0, 0, -1] => vec![Tile::Ver, Tile::Cbl, Tile::Cal],
-            [0, 0, 1, 0] => vec![Tile::Hor, Tile::Cbl, Tile::Cal],
-            [-1, 0, 0, 0] => vec![Tile::Hor, Tile::Cbr, Tile::Cbl],
-            [0, 1, 0, 0] => vec![Tile::Ver, Tile::Cbr, Tile::Cbl],
-            [0, -1, 0, 0] => vec![Tile::Hor, Tile::Car, Tile::Cal],
-            [1, 0, 0, 0] => vec![Tile::Ver, Tile::Car, Tile::Cal],
-            [1, 0, -1, 0] => vec![Tile::Ver, Tile::Car],
-            [0, 1, 0, -1] => vec![Tile::Ver, Tile::Cbl],
-            [0, 1, -1, 0] => vec![Tile::Ver, Tile::Cbr],
-            [1, 0, 0, -1] => vec![Tile::Ver, Tile::Cal],
-            [-1, 0, 1, 0] => vec![Tile::Hor, Tile::Cbl],
-            [-1, 0, 0, 1] => vec![Tile::Hor, Tile::Cbr],
-            [0, -1, 1, 0] => vec![Tile::Hor, Tile::Cal],
-            [0, 0, 1, -1] => vec![Tile::Cbl, Tile::Cal],
-            [1, -1, 0, 0] => vec![Tile::Cal, Tile::Car],
-            [-1, 1, 0, 0] => vec![Tile::Cbl, Tile::Cbr],
-            [0, -1, 0, 1] => vec![Tile::Hor, Tile::Car],
-            [0, 0, -1, 1] => vec![Tile::Cbr, Tile::Car],
-            // _ if neighbors.iter().filter(|n| **n == 0).count() < 3 => {
-            //     dbg!(neighbors);
-            //     // unreachable!()
-            //     vec![]
-            // }
-            _ => {
-                dbg!(neighbors);
-                unreachable!()
-            }
-        }
-    }
 }
 
 mod parser {
     use {
         super::Tile,
-        crate::parser::parse_usize,
         winnow::{
             ModalResult, Parser,
-            ascii::{alpha1, newline, space1},
-            combinator::{alt, repeat, separated, seq},
+            ascii::newline,
+            combinator::{repeat, separated},
             token::one_of,
         },
     };
 
     fn parse_tile(s: &mut &str) -> ModalResult<Tile> {
-        one_of(b".#|-|F7LJ")
-            .parse_next(s)
-            .and_then(|c| Tile::try_from(c))
+        one_of(b".#|-|F7LJ").parse_next(s).and_then(Tile::try_from)
     }
     fn parse_line(s: &mut &str) -> ModalResult<Vec<Tile>> {
         repeat(1.., parse_tile).parse_next(s)
@@ -951,7 +657,6 @@ impl AdventOfCode for Puzzle {
                 } else {
                     mapping.insert(*p, *t);
                 }
-                // mapping.insert(*p, t.change(*p, &mapping).unwrap_or(*t));
             }
             self.tiles = mapping;
         }
@@ -965,6 +670,6 @@ impl AdventOfCode for Puzzle {
                 return self.evaluate();
             }
         }
-        panic!("window repair found no single loop in 100 seeds");
+        unreachable!()
     }
 }
