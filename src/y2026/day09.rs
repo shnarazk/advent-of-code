@@ -407,141 +407,249 @@ impl Search {
         self.propagate()
     }
 
-    /// `false` if a fully fixed cycle exists that does not cover every trace cell.
-    fn loops_ok(&self) -> bool {
-        let mut visited = vec![false; self.cells.len()];
-        for start in 0..self.cells.len() {
-            if visited[start] {
-                continue;
-            }
-            let Some(mask) = self.fixed_mask(start) else {
-                continue;
-            };
-            // Walk forward from `start` until the chain ends or returns to `start`.
-            let mut cur = start;
-            let mut out = mask.trailing_zeros() as usize;
-            let mut len = 0;
-            loop {
-                visited[cur] = true;
-                len += 1;
-                let Some(next) = self.neighbor(cur, out) else {
-                    break;
-                };
-                let back = (out + 2) % 4;
-                let Some(next_mask) = self.fixed_mask(next) else {
-                    break;
-                };
-                if (next_mask >> back) & 1 == 0 {
-                    break;
+    /// Starts from a random assignment of the free cells, removes link conflicts with
+    /// single-cell moves, then repeatedly re-solves a small window of free cells exhaustively,
+    /// keeping an assignment only if it does not increase the global loop count.
+    /// Returns true when the board is one loop with no conflicts.
+    fn repair(&mut self, rounds: usize, mut rng: u64) -> bool {
+        if !self.propagate_all() {
+            return false;
+        }
+        let mut free: Vec<(Pos, TileDomain)> = Vec::new();
+        for p in 0..self.cells.len() {
+            if let Cell::Trace(dom) = self.cells[p] {
+                if dom.bits().count_ones() > 1 {
+                    free.push((p, dom));
                 }
-                if next == start {
-                    if len != self.total {
-                        return false;
-                    }
-                    break;
-                }
-                if visited[next] {
-                    break;
-                }
-                cur = next;
-                out = (next_mask & !(1 << back)).trailing_zeros() as usize;
             }
         }
-        true
-    }
-
-    /// Directions a cell may still connect to, as the union over its candidate shapes.
-    fn possible_dirs(&self, p: Pos) -> u8 {
-        match self.cells[p] {
-            Cell::Obstacle => 0,
-            Cell::Trace(dom) => SHAPES
+        if free.is_empty() {
+            return false;
+        }
+        for &(p, dom) in &free {
+            let opts = Self::options(dom);
+            self.cells[p] = Cell::Trace(opts[Self::xorshift(&mut rng) as usize % opts.len()]);
+        }
+        let mut total = self.total_cost() as isize;
+        // Phase 1: single-cell min-conflicts until no link disagrees (loops ignored).
+        let mut steps = 0;
+        while total > 0 && steps < 200_000 {
+            steps += 1;
+            let mut idx = Self::xorshift(&mut rng) as usize % free.len();
+            for _ in 0..100 {
+                if self.cost_at(free[idx].0) > 0 {
+                    break;
+                }
+                idx = Self::xorshift(&mut rng) as usize % free.len();
+            }
+            let (p, dom) = free[idx];
+            let before = self.local_cost(p) as isize;
+            let b = self.best_shape(p, dom, &mut rng);
+            self.cells[p] = Cell::Trace(b);
+            total += self.local_cost(p) as isize - before;
+        }
+        if total != 0 {
+            return false;
+        }
+        let w = self.grid.width;
+        let mut loops = self.loop_count();
+        const RADIUS: isize = 3;
+        const LEAF_CAP: usize = 200;
+        for round in 0..rounds {
+            if loops == 1 {
+                return true;
+            }
+            let (cp, _) = free[Self::xorshift(&mut rng) as usize % free.len()];
+            let (cr, cc) = ((cp / w) as isize, (cp % w) as isize);
+            let win: Vec<(Pos, TileDomain)> = free
                 .iter()
-                .filter(|s| dom.contains(s.0))
-                .fold(0, |acc, s| acc | s.1),
-        }
-    }
-
-    /// `false` if the possible links no longer connect all trace cells into one piece.
-    fn connected_ok(&self) -> bool {
-        let Some(start) = self.cells.iter().position(|c| matches!(c, Cell::Trace(_))) else {
-            return true;
-        };
-        let mut visited = vec![false; self.cells.len()];
-        let mut stack = vec![start];
-        visited[start] = true;
-        let mut count = 0;
-        while let Some(p) = stack.pop() {
-            count += 1;
-            let dirs = self.possible_dirs(p);
-            for d in 0..4 {
-                if (dirs >> d) & 1 == 0 {
-                    continue;
+                .copied()
+                .filter(|&(p, _)| {
+                    ((p / w) as isize - cr).abs() <= RADIUS && ((p % w) as isize - cc).abs() <= RADIUS
+                })
+                .collect();
+            let saved: Vec<Cell> = win.iter().map(|&(p, _)| self.cells[p]).collect();
+            let mut decided = vec![true; self.cells.len()];
+            for &(p, _) in &win {
+                decided[p] = false;
+            }
+            let mut leaves = 0;
+            let mut best: (usize, Vec<TileDomain>, usize) = (usize::MAX, Vec::new(), 0);
+            self.enumerate(&win, 0, &mut decided, &mut leaves, LEAF_CAP, &mut best, &mut rng);
+            if !best.1.is_empty() && best.0 <= loops {
+                for (&(p, _), &b) in win.iter().zip(best.1.iter()) {
+                    self.cells[p] = Cell::Trace(b);
                 }
-                let Some(q) = self.neighbor(p, d) else {
-                    continue;
-                };
-                let back = (d + 2) % 4;
-                if !visited[q] && (self.possible_dirs(q) >> back) & 1 == 1 {
-                    visited[q] = true;
-                    stack.push(q);
+                loops = best.0;
+            } else {
+                for (&(p, _), &c) in win.iter().zip(saved.iter()) {
+                    self.cells[p] = c;
                 }
             }
         }
-        count == self.total
+        false
     }
 
-    /// Structural checks that every search node must pass.
-    fn consistent(&self) -> bool {
-        self.loops_ok() && self.connected_ok()
-    }
-
-    /// The undetermined cell with the fewest candidates (ties: first in row-major order).
-    fn pick_branch(&self) -> Option<(Pos, TileDomain)> {
-        let mut best: Option<(u32, Pos, TileDomain)> = None;
-        for (p, cell) in self.cells.iter().enumerate() {
-            let Cell::Trace(dom) = *cell else {
-                continue;
-            };
-            let n = dom.bits().count_ones();
-            if n > 1 && best.is_none_or(|(b, _, _)| n < b) {
-                best = Some((n, p, dom));
-            }
+    /// Exhaustively assigns `win` cells consistently with already-decided neighbours, and
+    /// keeps the assignment with the fewest global loops in `best`.
+    fn enumerate(
+        &mut self,
+        win: &[(Pos, TileDomain)],
+        i: usize,
+        decided: &mut [bool],
+        leaves: &mut usize,
+        cap: usize,
+        best: &mut (usize, Vec<TileDomain>, usize),
+        rng: &mut u64,
+    ) {
+        if *leaves >= cap {
+            return;
         }
-        best.map(|(_, p, dom)| (p, dom))
-    }
-
-    /// Depth-first search with trail-based undo. Returns `true` when every cell is fixed
-    /// and the fixed connections form one loop through all trace cells.
-    fn solve(&mut self) -> bool {
-        let mut ok = self.propagate_all() && self.consistent();
-        loop {
+        if i == win.len() {
+            *leaves += 1;
+            let loops = self.loop_count();
+            let current: Vec<TileDomain> = win
+                .iter()
+                .map(|&(p, _)| match self.cells[p] {
+                    Cell::Trace(b) => b,
+                    Cell::Obstacle => TileDomain::empty(),
+                })
+                .collect();
+            if loops < best.0 {
+                *best = (loops, current, 1);
+            } else if loops == best.0 {
+                best.2 += 1;
+                if Self::xorshift(rng) as usize % best.2 == 0 {
+                    best.1 = current;
+                }
+            }
+            return;
+        }
+        let (p, dom) = win[i];
+        for b in Self::options(dom) {
+            self.cells[p] = Cell::Trace(b);
+            decided[p] = true;
+            let mask = SHAPES.iter().find(|s| s.0 == b).map_or(0, |s| s.1);
+            let ok = (0..4).all(|d| {
+                let want = (mask >> d) & 1;
+                match self.neighbor(p, d) {
+                    None => want == 0,
+                    Some(q) => {
+                        !decided[q] || {
+                            let other = self.fixed_mask(q).map_or(0, |qm| (qm >> ((d + 2) % 4)) & 1);
+                            want == other
+                        }
+                    }
+                }
+            });
             if ok {
-                match self.pick_branch() {
-                    None => return true,
-                    Some((pos, untried)) => self.frames.push(Frame {
-                        pos,
-                        mark: self.trail.len(),
-                        untried,
-                    }),
-                }
+                self.enumerate(win, i + 1, decided, leaves, cap, best, rng);
             }
-            // Take the next untried shape of the innermost frame; pop exhausted frames.
-            loop {
-                let Some(top) = self.frames.last().copied() else {
-                    return false;
-                };
-                self.undo_to(top.mark);
-                let Some(&(bit, _, _)) = SHAPES.iter().find(|s| top.untried.contains(s.0)) else {
-                    self.frames.pop();
-                    continue;
-                };
-                self.frames.last_mut().unwrap().untried.remove(bit);
-                self.set(top.pos, Cell::Trace(bit));
-                self.queue.push_back(top.pos);
-                ok = self.propagate() && self.consistent();
+            decided[p] = false;
+            if *leaves >= cap {
                 break;
             }
         }
+    }
+
+    fn xorshift(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    /// The single-shape candidates in `dom`.
+    fn options(dom: TileDomain) -> Vec<TileDomain> {
+        SHAPES.iter().map(|s| s.0).filter(|b| dom.contains(*b)).collect()
+    }
+
+    /// Connections that cell `p` is in conflict on: directions where its link and its
+    /// neighbour's reciprocal link disagree. Obstacles and the edge count as no link.
+    fn cost_at(&self, p: Pos) -> usize {
+        let Some(mask) = self.fixed_mask(p) else {
+            return 0;
+        };
+        (0..4)
+            .filter(|&d| {
+                let want = (mask >> d) & 1;
+                let other = self
+                    .neighbor(p, d)
+                    .and_then(|q| self.fixed_mask(q))
+                    .map_or(0, |qm| (qm >> ((d + 2) % 4)) & 1);
+                want != other
+            })
+            .count()
+    }
+
+    /// Cost of `p` and its four neighbours: the only terms a change at `p` affects.
+    fn local_cost(&self, p: Pos) -> usize {
+        let mut s = self.cost_at(p);
+        for d in 0..4 {
+            if let Some(q) = self.neighbor(p, d) {
+                s += self.cost_at(q);
+            }
+        }
+        s
+    }
+
+    fn total_cost(&self) -> usize {
+        (0..self.cells.len()).map(|p| self.cost_at(p)).sum()
+    }
+
+    /// Shape for `p` that minimises its local cost, ties broken at random.
+    fn best_shape(&mut self, p: Pos, dom: TileDomain, rng: &mut u64) -> TileDomain {
+        let old = self.cells[p];
+        let mut best = usize::MAX;
+        let mut ties = Vec::new();
+        for b in Self::options(dom) {
+            self.cells[p] = Cell::Trace(b);
+            let c = self.local_cost(p);
+            if c < best {
+                best = c;
+                ties.clear();
+            }
+            if c == best {
+                ties.push(b);
+            }
+        }
+        self.cells[p] = old;
+        ties[Self::xorshift(rng) as usize % ties.len()]
+    }
+
+    /// Number of cycles in the graph of links that both endpoints agree on.
+    fn loop_count(&self) -> usize {
+        let mut visited = vec![false; self.cells.len()];
+        let mut count = 0;
+        for start in 0..self.cells.len() {
+            if visited[start] || self.fixed_mask(start).is_none() {
+                continue;
+            }
+            count += 1;
+            let mut stack = vec![start];
+            visited[start] = true;
+            while let Some(x) = stack.pop() {
+                let mask = self.fixed_mask(x).unwrap_or(0);
+                for d in 0..4 {
+                    if (mask >> d) & 1 == 0 {
+                        continue;
+                    }
+                    let Some(q) = self.neighbor(x, d) else {
+                        continue;
+                    };
+                    let Some(qm) = self.fixed_mask(q) else {
+                        continue;
+                    };
+                    if (qm >> ((d + 2) % 4)) & 1 == 1 && !visited[q] {
+                        visited[q] = true;
+                        stack.push(q);
+                    }
+                }
+            }
+        }
+        count
     }
 
     fn to_tiles(&self) -> HashMap<(isize, isize), Tile> {
@@ -850,11 +958,13 @@ impl AdventOfCode for Puzzle {
         self.evaluate()
     }
     fn part2(&mut self) -> Self::Output2 {
-        let mut search = Search::new(self);
-        if !search.solve() {
-            panic!("no single loop covers every trace");
+        for seed in 1..=100 {
+            let mut search = Search::new(self);
+            if search.repair(2_000, seed) {
+                self.tiles = search.to_tiles();
+                return self.evaluate();
+            }
         }
-        self.tiles = search.to_tiles();
-        self.evaluate()
+        panic!("window repair found no single loop in 100 seeds");
     }
 }
