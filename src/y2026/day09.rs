@@ -73,6 +73,18 @@ impl Tile {
             Tile::Cal => 'J',
         }
     }
+    fn entering_direction(&self) -> Direction {
+        match self {
+            Tile::Obs => unreachable!(),
+            Tile::Dmg => unreachable!(),
+            Tile::Ver => Direction::SOUTH,
+            Tile::Hor => Direction::EAST,
+            Tile::Cbr => Direction::NORTH,
+            Tile::Cbl => Direction::NORTH,
+            Tile::Car => Direction::SOUTH,
+            Tile::Cal => Direction::SOUTH,
+        }
+    }
     fn to_cost(&self) -> usize {
         match self {
             Tile::Obs => 0,
@@ -203,6 +215,23 @@ impl Tile {
 pub struct Puzzle {
     // tiles: Vec<Vec<Tile>>,
     tiles: HashMap<(isize, isize), Tile>,
+    to_right: isize,
+    to_bottom: isize,
+    start_from: (isize, isize),
+    start_dir: Direction,
+    filled: usize,
+}
+
+impl PartialOrd for Puzzle {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.filled.cmp(&other.filled))
+    }
+}
+
+impl Ord for Puzzle {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.filled.cmp(&other.filled)
+    }
 }
 
 impl Puzzle {
@@ -220,6 +249,9 @@ impl Puzzle {
             println!();
         }
     }
+    fn set_priority(&mut self) {
+        self.filled = self.tiles.iter().filter(|(_, t)| **t != Tile::Dmg).count();
+    }
     fn evaluate(&self) -> usize {
         self.tiles
             .iter()
@@ -234,15 +266,30 @@ impl Puzzle {
     /// - Some(true) : found the solution
     /// - None : continue to search
     fn looping(&self, progress: &mut usize) -> Option<bool> {
+        self.looping_from(self.start_from, self.start_dir, progress)
+        // .or_else(|| self.looping_from((0, 0), Direction::NORTH, progress))
+        // .or_else(|| self.looping_from((0, self.to_right), Direction::NORTH, progress))
+        // .or_else(|| self.looping_from((self.to_bottom, 0), Direction::SOUTH, progress))
+        // .or_else(|| {
+        //     self.looping_from((self.to_bottom, self.to_right), Direction::SOUTH, progress)
+        // })
+    }
+    fn looping_from(
+        &self,
+        start: (isize, isize),
+        dir: Direction,
+        progress: &mut usize,
+    ) -> Option<bool> {
         if !self.tiles.iter().all(|(_, t)| *t != Tile::Dmg) {
             return None;
         }
         // check single looped
-        let mut p = (0, 0);
-        let mut d: Direction = Direction::NORTH;
+        let mut p = start;
+        let mut d: Direction = dir;
+        let mut visited: HashSet<(isize, isize)> = HashSet::new();
         for steps in 1.. {
             // dbg!(p);
-            match self.tiles.get(&p).unwrap() {
+            match self.tiles.get(&p).expect("impossible") {
                 Tile::Obs | Tile::Dmg => unreachable!(),
                 Tile::Ver if d == Direction::NORTH => p = p.add(d.as_vec2()),
                 Tile::Ver if d == Direction::SOUTH => p = p.add(d.as_vec2()),
@@ -286,17 +333,20 @@ impl Puzzle {
                     unreachable!()
                 }
             }
-            if p == (0, 0) {
-                // self.dump();
+            if p == start {
                 let diff = self.tiles.len()
                     - self.tiles.iter().filter(|(_, t)| **t == Tile::Obs).count()
                     - steps;
-                if *progress > steps {
-                    dbg!(steps);
-                    *progress = steps;
+                if *progress > diff {
+                    dbg!(diff);
+                    *progress = diff;
                 }
                 return Some(diff == 0);
             }
+            if visited.contains(&p) {
+                return Some(false);
+            }
+            visited.insert(p);
         }
         None
     }
@@ -412,6 +462,8 @@ mod parser {
 impl AdventOfCode for Puzzle {
     fn prepare(&mut self, mut input: &str) -> Result<(), ParseError> {
         let tiles = parser::parse(&mut input)?;
+        self.to_bottom = tiles.len() as isize - 1;
+        self.to_right = tiles[0].len() as isize - 1;
         for (i, l) in tiles.iter().enumerate() {
             for (j, t) in l.iter().enumerate() {
                 self.tiles.insert((i as isize, j as isize), *t);
@@ -440,13 +492,18 @@ impl AdventOfCode for Puzzle {
     fn part2(&mut self) -> Self::Output2 {
         let mut base = self.clone();
         let _ = base.part1();
-        let mut to_visit: Vec<Puzzle> = vec![base];
+        base.set_priority();
+        let mut to_visit: BinaryHeap<Puzzle> = BinaryHeap::new();
+        to_visit.push(base);
         let mut progress: usize = self.tiles.len();
+        let mut visited: HashSet<usize> = HashSet::new();
         while let Some(p) = to_visit.pop() {
             for loc in p.candidate_positions() {
                 for q in p.change2(loc) {
                     let mut p1 = p.clone();
                     p1.tiles.insert(loc, q);
+                    p1.start_from = loc;
+                    p1.start_dir = q.entering_direction();
                     let _ = p1.part1();
                     if p1.broken() {
                         continue;
@@ -459,6 +516,12 @@ impl AdventOfCode for Puzzle {
                             continue;
                         }
                     }
+                    p1.set_priority();
+                    let sig = p1.evaluate();
+                    if visited.contains(&sig) {
+                        continue;
+                    }
+                    visited.insert(sig);
                     to_visit.push(p1);
                 }
             }
