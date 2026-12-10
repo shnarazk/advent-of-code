@@ -5,13 +5,13 @@
 use {
     crate::{
         framework::{AdventOfCode, ParseError, aoc},
-        geometric::{NeighborIter, neighbors},
+        geometric::{DIR4, DIRECTIONS, Direction, NeighborIter, neighbors},
     },
     rustc_data_structures::fx::{FxHashMap, FxHasher},
     serde::Serialize,
     std::{
         cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap},
+        collections::{BinaryHeap, HashMap, HashSet},
         hash::BuildHasherDefault,
         mem::swap,
     },
@@ -130,8 +130,34 @@ impl AdventOfCode for Puzzle {
             .product::<usize>()
     }
     fn part2(&mut self) -> Self::Output2 {
-        // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
+        let mut to_visit: BinaryHeap<State> = BinaryHeap::new();
+        let mut visited: HashSet<State> = HashSet::new();
+        while let Some(state) = to_visit.pop() {
+            for dir in DIRECTIONS.iter() {
+                let mut s = state.clone();
+                s.path.push(*dir);
+                to_visit.push(s);
+            }
+            visited.insert(state);
+        }
         2
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+struct State {
+    path: Vec<Direction>,
+    positions: Vec<(usize, usize)>,
+    cost: usize,
+}
+
+impl State {
+    fn set_cost(&mut self, grid: &[Vec<Region>]) {
+        self.cost = self
+            .positions
+            .iter()
+            .map(|p| distance_to_shelter(grid, *p))
+            .sum();
     }
 }
 
