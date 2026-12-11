@@ -6,19 +6,20 @@
 - Factor 102
 - time unit is `msec`
 - `^` for using a worse algorithm
+- `🤖` for using AI
 
 |   day |   Rust  |   Lean4 |  Factor |
 |------:|--------:|--------:|--------:|
-| day1  |     0.1 |     0.6 |     0.5 |
-| day2  |     0.1 |     0.4 |     0.2 |
-| day3  |    59.3 |    83.1 | ^3384.7 |
-| day4  |     2.9 |    [🗒️](https://github.com/shnarazk/advent-of-code/pull/165) 4.9 |  ^973.1 |
-| day5  |     3.2 |         |         |
-| day6  |     7.1 |         |         |
-| day7  |         |         |         |
-| day8  |         |         |         |
-| day9  |         |         |         |
-| day10 |         |         |         |
-| day11 |         |         |         |
-| day12 |         |         |         |
+|    1  |     0.1 |     0.6 |     0.5 |
+|    2  |     0.1 |     0.4 |     0.2 |
+|    3  |    59.3 |    83.1 | ^3384.7 |
+|    4  |     2.9 |    [🗒️](https://github.com/shnarazk/advent-of-code/pull/165) 4.9 |  ^973.1 |
+|    5  |     3.2 |         |         |
+|    6  |     7.1 |         |         |
+|    7  |         |         |         |
+|    8  |         |         |         |
+|    9  | 🤖      |         |         |
+|    10 | 🤖      |         |         |
+|    11 |         |         |         |
+|    12 |         |         |         |
 | total |         |         |         |
