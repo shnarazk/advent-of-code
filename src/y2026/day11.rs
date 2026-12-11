@@ -133,15 +133,162 @@ mod parser {
     }
 }
 
+/// Inclusive bounds on an input value; `None` means unbounded.
+type Range = (Option<isize>, Option<isize>);
+
+fn max_lo(a: Option<isize>, b: Option<isize>) -> Option<isize> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x.max(y)),
+        (x, None) | (None, x) => x,
+    }
+}
+
+fn min_hi(a: Option<isize>, b: Option<isize>) -> Option<isize> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x.min(y)),
+        (x, None) | (None, x) => x,
+    }
+}
+
+/// The accumulator's value as `(coefficient, constant)` in terms of the value
+/// it had before the instruction. A literal has no `v` term.
+fn coeff(arg: &Arg) -> (isize, isize) {
+    match arg {
+        Arg::Acc => (1, 0),
+        Arg::Lit(n) => (0, *n),
+    }
+}
+
+/// The instruction's result as `s * v + c` in terms of the accumulator `v` before it.
+fn affine(inst: &Inst) -> (isize, isize) {
+    let (a, b, is_sub) = match inst {
+        Inst::Add(a, b, _) => (a, b, false),
+        Inst::Sub(a, b, _) => (a, b, true),
+    };
+    let (sa, oa) = coeff(a);
+    let (sb, ob) = coeff(b);
+    if is_sub {
+        (sa - sb, oa - ob)
+    } else {
+        (sa + sb, oa + ob)
+    }
+}
+
+/// Accumulator values `v` for which the condition holds (first) and fails (second).
+fn cond_ranges(cond: &Cond) -> (Range, Range) {
+    match *cond {
+        Cond::Lt(y) => ((None, Some(y - 1)), (Some(y), None)),
+        // For integers, `acc > y` is `not (acc < y + 1)`.
+        Cond::Gt(y) => ((Some(y + 1), None), (None, Some(y))),
+    }
+}
+
+/// `a / b` rounded down, for `b > 0`.
+fn floor_div(a: isize, b: isize) -> isize {
+    a.div_euclid(b)
+}
+
+/// `a / b` rounded up, for `b > 0`.
+fn ceil_div(a: isize, b: isize) -> isize {
+    -(-a).div_euclid(b)
+}
+
+/// Intersection of two ranges; `None` if empty.
+fn intersect((a_lo, a_hi): Range, (b_lo, b_hi): Range) -> Option<Range> {
+    let lo = max_lo(a_lo, b_lo);
+    let hi = min_hi(a_hi, b_hi);
+    match (lo, hi) {
+        (Some(l), Some(h)) if l > h => None,
+        _ => Some((lo, hi)),
+    }
+}
+
+/// The values `v` with `s * v + c` in `range`; `None` if there are none.
+fn preimage((lo, hi): Range, s: isize, c: isize) -> Option<Range> {
+    if s == 0 {
+        // A constant map: either every `v` qualifies or none does.
+        let ok = lo.is_none_or(|l| c >= l) && hi.is_none_or(|h| c <= h);
+        return ok.then_some((None, None));
+    }
+    // Solve `t * v` in `[num_lo, num_hi]` with `t = |s|`; negative `s` flips the interval.
+    let t = s.abs();
+    let (num_lo, num_hi) = if s > 0 {
+        (lo.map(|l| l - c), hi.map(|h| h - c))
+    } else {
+        (hi.map(|h| c - h), lo.map(|l| c - l))
+    };
+    let v_lo = num_lo.map(|a| ceil_div(a, t));
+    let v_hi = num_hi.map(|b| floor_div(b, t));
+    match (v_lo, v_hi) {
+        (Some(l), Some(h)) if l > h => None,
+        _ => Some((v_lo, v_hi)),
+    }
+}
+
+/// Sorts ranges and merges those that overlap or touch.
+fn normalize(mut pieces: Vec<Range>) -> Vec<Range> {
+    pieces.sort_by_key(|r| r.0);
+    let mut out: Vec<Range> = Vec::with_capacity(pieces.len());
+    for (lo, hi) in pieces {
+        if let Some(last) = out.last_mut() {
+            let touches = match (last.1, lo) {
+                (None, _) => true,
+                (Some(h), Some(l)) => l <= h + 1,
+                (Some(_), None) => false,
+            };
+            if touches {
+                last.1 = match (last.1, hi) {
+                    (Some(a), Some(b)) => Some(a.max(b)),
+                    _ => None,
+                };
+                continue;
+            }
+        }
+        out.push((lo, hi));
+    }
+    out
+}
+
+/// Accumulator values before `inst` that reach a value in `target` after it.
+fn pull_back(inst: &Inst, cond: Option<&Cond>, target: &[Range]) -> Vec<Range> {
+    let (s, c) = affine(inst);
+    let (holds, fails) = match cond {
+        None => ((None, None), None),
+        Some(k) => {
+            let (h, f) = cond_ranges(k);
+            (h, Some(f))
+        }
+    };
+    let mut pieces = Vec::new();
+    for &r in target {
+        // The condition holds, so the instruction runs and its result must land in `r`.
+        pieces.extend(preimage(r, s, c).and_then(|p| intersect(p, holds)));
+        // The condition fails, so the accumulator is unchanged and must already be in `r`.
+        if let Some(f) = fails {
+            pieces.extend(intersect(r, f));
+        }
+    }
+    normalize(pieces)
+}
+
 impl Puzzle {
     fn eval(&self, init: isize) -> isize {
         self.program.iter().fold(init, |acc, i| i.execute(acc))
     }
-    fn input_bands(&self) -> Vec<(isize, isize)> {
-        // TODO:
-        // 1. pick up the first number occurred in conditiom part
-        // 2. add offset to remaining numbers based on the first number
-        // 3. based on condition, divide an input range to two ranges
+
+    /// The inputs `x` for which the program outputs 2026, as disjoint ranges.
+    /// Walks the program backwards from 2026, tracking the accumulator values that
+    /// still reach 2026. The first instruction's input is the set we want.
+    fn input_bands(&self) -> Vec<Range> {
+        self.program
+            .iter()
+            .rev()
+            .fold(vec![(Some(2026), Some(2026))], |target, inst| {
+                let cond = match inst {
+                    Inst::Add(_, _, c) | Inst::Sub(_, _, c) => c,
+                };
+                pull_back(inst, cond.as_ref(), &target)
+            })
     }
 }
 
@@ -155,56 +302,12 @@ impl AdventOfCode for Puzzle {
         self.eval(2026) as usize
     }
     fn part2(&mut self) -> Self::Output2 {
-        let mut lit_set: HashSet<isize> = HashSet::new();
-        // for i in self.program.iter() {
-        //     let a1: &Arg;
-        //     let a2: &Arg;
-        //     let cond: &Option<Cond>;
-        //     match i {
-        //         Inst::Add(a, b, c) => {
-        //             a1 = a;
-        //             a2 = b;
-        //             cond = c;
-        //         }
-        //         Inst::Sub(a, b, c) => {
-        //             a1 = a;
-        //             a2 = b;
-        //             cond = c;
-        //         }
-        //     }
-        //     if let Arg::Lit(n) = a1 {
-        //         lit_set.insert(*n);
-        //     }
-        //     if let Arg::Lit(n) = a2 {
-        //         lit_set.insert(*n);
-        //     }
-        //     if let Some(c) = cond {
-        //         match c {
-        //             Cond::Lt(n) => lit_set.insert(*n),
-        //             Cond::Gt(n) => lit_set.insert(*n),
-        //         };
-        //     }
-        // }
-        let mut lits = lit_set.iter().copied().collect::<Vec<_>>();
-        lits.sort();
-        let s = lits.iter().min().unwrap();
-        let e = lits.iter().max().unwrap();
-        dbg!(lits.len());
-        dbg!(s, e);
-        let mut count: usize = 0;
-        for (band, range) in lits.windows(2).enumerate() {
-            let b = self.eval(range[0]);
-            let e = self.eval(range[1]);
-            if (b >= 2026 && e <= 2026) || (b <= 2026 && e >= 2026) {
-                for n in range[0]..range[1] {
-                    if self.eval(n) == 2026 {
-                        // println!("{band}{:?}, {n}", range);
-                        count += 1;
-                    }
-                }
-            }
-            dbg!(band);
-        }
-        count
+        self.input_bands()
+            .into_iter()
+            .map(|(lo, hi)| match (lo, hi) {
+                (Some(l), Some(h)) => (h - l + 1) as usize,
+                _ => panic!("unbounded input range"),
+            })
+            .sum()
     }
 }
