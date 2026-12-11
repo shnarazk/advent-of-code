@@ -14,10 +14,11 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2026)
 * [execution times](https://github.com/shnarazk/advent-of-code/blob/main/src/y2026/README.md)
 
-- day08: we need linear programming
-- day09: fold back reversely
-- day10: tiny changes in implementation make big differences
-- day11: build the inverse function
+- day07: we need linear programming. And I have to consider it's a float domain problem for rounding errors.
+- day08: fold back reversely
+- day09: exchanging or evolving xxxx
+- day10: tiny changes in implementation make big differences: my first heuristics was not good
+- day11: `preimage`: build the inverse function
 
 ## 2025
 
