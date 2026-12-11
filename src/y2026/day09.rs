@@ -62,7 +62,7 @@ impl Tile {
             Tile::Cal => 'J',
         }
     }
-    fn to_cost(&self) -> usize {
+    fn to_cost(self) -> usize {
         match self {
             Tile::Obs => 0,
             Tile::Dmg => 0,
@@ -288,10 +288,10 @@ impl Search {
             }
             self.set(p, Cell::Trace(next));
             for d in 0..4 {
-                if let Some(q) = self.neighbor(p, d) {
-                    if matches!(self.cells[q], Cell::Trace(_)) {
-                        self.queue.push_back(q);
-                    }
+                if let Some(q) = self.neighbor(p, d)
+                    && matches!(self.cells[q], Cell::Trace(_))
+                {
+                    self.queue.push_back(q);
                 }
             }
         }
@@ -315,11 +315,11 @@ impl Search {
             return false;
         }
         let mut free: Vec<(Pos, TileDomain)> = Vec::new();
-        for p in 0..self.cells.len() {
-            if let Cell::Trace(dom) = self.cells[p] {
-                if dom.bits().count_ones() > 1 {
-                    free.push((p, dom));
-                }
+        for (i, p) in self.cells.iter().enumerate() {
+            if let Cell::Trace(dom) = p
+                && dom.bits().count_ones() > 1
+            {
+                free.push((i, *dom));
             }
         }
         if free.is_empty() {
@@ -399,6 +399,7 @@ impl Search {
     }
     /// Exhaustively assigns `win` cells consistently with already-decided neighbours, and
     /// keeps the assignment with the fewest global loops in `best`.
+    #[allow(clippy::too_many_arguments)]
     fn enumerate(
         &mut self,
         win: &[(Pos, TileDomain)],
@@ -426,7 +427,7 @@ impl Search {
                 *best = (loops, current, 1);
             } else if loops == best.0 {
                 best.2 += 1;
-                if Self::xorshift(rng) as usize % best.2 == 0 {
+                if (Self::xorshift(rng) as usize).is_multiple_of(best.2) {
                     best.1 = current;
                 }
             }
