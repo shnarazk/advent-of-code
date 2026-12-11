@@ -14,6 +14,11 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2026)
 * [execution times](https://github.com/shnarazk/advent-of-code/blob/main/src/y2026/README.md)
 
+- day08: we need linear programming
+- day09: fold back reversely
+- day10: tiny changes in implementation make big differences
+- day11: build the inverse function
+
 ## 2025
 
 ![](https://github.com/user-attachments/assets/d9a87d41-bef7-4706-9568-6cc883dfd962)
