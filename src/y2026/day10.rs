@@ -1,19 +1,13 @@
 //! <https://adventofcode.com/2026/day/10>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
 use {
     crate::{
         framework::{AdventOfCode, ParseError, aoc},
-        geometric::{DIR4, DIRECTIONS, Direction, NeighborIter, neighbors},
+        geometric::{DIRECTIONS, NeighborIter},
     },
-    rustc_data_structures::fx::{FxHashMap, FxHasher},
-    serde::Serialize,
+    rustc_data_structures::fx::FxHashMap,
     std::{
-        cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap, HashSet, VecDeque},
-        hash::BuildHasherDefault,
-        mem::swap,
+        cmp::Reverse,
+        collections::{BinaryHeap, VecDeque},
     },
     winnow::error::{ContextError, ErrMode, Needed},
 };
@@ -42,6 +36,7 @@ impl TryFrom<char> for Region {
 }
 
 impl Region {
+    #[allow(dead_code)]
     fn as_char(&self) -> char {
         match self {
             Region::Path => '.',
@@ -52,6 +47,7 @@ impl Region {
     }
 }
 
+#[allow(dead_code)]
 fn dump_map(m: &[Vec<Region>]) {
     for l in m.iter() {
         for r in l.iter() {
@@ -61,14 +57,16 @@ fn dump_map(m: &[Vec<Region>]) {
     }
 }
 
+type MapData = Vec<Vec<Region>>;
+
 #[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Puzzle {
-    maps: Vec<(Vec<Vec<Region>>, Vec<(usize, usize)>)>,
+    maps: Vec<(MapData, Vec<(usize, usize)>)>,
 }
 
 mod parser {
     use {
-        super::Region,
+        super::{MapData, Region},
         winnow::{
             ModalResult, Parser,
             ascii::newline,
@@ -78,17 +76,15 @@ mod parser {
     };
 
     fn parse_tile(s: &mut &str) -> ModalResult<Region> {
-        one_of(b".#@S")
-            .parse_next(s)
-            .and_then(|c| Region::try_from(c))
+        one_of(b".#@S").parse_next(s).and_then(Region::try_from)
     }
     fn parse_line(s: &mut &str) -> ModalResult<Vec<Region>> {
         repeat(1.., parse_tile).parse_next(s)
     }
-    pub fn parse_map(s: &mut &str) -> ModalResult<Vec<Vec<Region>>> {
+    pub fn parse_map(s: &mut &str) -> ModalResult<MapData> {
         separated(1.., parse_line, newline).parse_next(s)
     }
-    pub fn parse(s: &mut &str) -> ModalResult<Vec<Vec<Vec<Region>>>> {
+    pub fn parse(s: &mut &str) -> ModalResult<Vec<MapData>> {
         separated(1.., parse_map, seq!(newline, newline)).parse_next(s)
     }
 }
@@ -202,7 +198,10 @@ fn min_broadcast_steps(grid: &[Vec<Region>], robots: &[(usize, usize)]) -> usize
     let n = robots.len();
     let start: Vec<usize> = robots.iter().map(|&(i, j)| id[i][j].unwrap()).collect();
     let bits = (usize::BITS - (cells.next.len().max(2) - 1).leading_zeros()) as usize;
-    assert!(n * bits <= u128::BITS as usize, "too many robots to pack into a u128 state");
+    debug_assert!(
+        n * bits <= u128::BITS as usize,
+        "too many robots to pack into a u128 state"
+    );
 
     let pack = |ps: &[usize]| {
         ps.iter()
@@ -218,7 +217,7 @@ fn min_broadcast_steps(grid: &[Vec<Region>], robots: &[(usize, usize)]) -> usize
     let heuristic = |ps: &[usize]| ps.iter().map(|&p| cells.to_shelter[p]).max().unwrap_or(0);
 
     let h0 = heuristic(&start);
-    assert!(h0 != usize::MAX, "a robot cannot reach any shelter");
+    debug_assert!(h0 != usize::MAX, "a robot cannot reach any shelter");
     let k0 = pack(&start);
     let mut best: FxHashMap<u128, usize> = FxHashMap::default();
     let mut open: BinaryHeap<Reverse<(usize, usize, u128)>> = BinaryHeap::new();
@@ -236,6 +235,7 @@ fn min_broadcast_steps(grid: &[Vec<Region>], robots: &[(usize, usize)]) -> usize
             return g;
         }
         unpack(key, &mut ps);
+        #[allow(clippy::needless_range_loop)]
         for d in 0..4 {
             for (q, &p) in next_ps.iter_mut().zip(&ps) {
                 *q = cells.next[p][d].unwrap_or(p);
