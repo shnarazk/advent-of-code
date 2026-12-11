@@ -25,10 +25,28 @@ enum Arg {
     Lit(isize),
 }
 
+impl Arg {
+    fn fetch(&self, acc: isize) -> isize {
+        match self {
+            Arg::Acc => acc,
+            Arg::Lit(n) => *n,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 enum Cond {
     Lt(isize),
     Gt(isize),
+}
+
+impl Cond {
+    fn check(&self, acc: isize) -> bool {
+        match self {
+            Cond::Lt(n) => acc < *n,
+            Cond::Gt(n) => acc > *n,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -37,6 +55,17 @@ enum Inst {
     Sub(Arg, Arg, Option<Cond>),
 }
 
+impl Inst {
+    fn execute(&self, acc: isize) -> isize {
+        match self {
+            Inst::Add(a, b, None) => a.fetch(acc) + b.fetch(acc),
+            Inst::Add(a, b, Some(c)) if c.check(acc) => a.fetch(acc) + b.fetch(acc),
+            Inst::Sub(a, b, None) => a.fetch(acc) - b.fetch(acc),
+            Inst::Sub(a, b, Some(c)) if c.check(acc) => a.fetch(acc) - b.fetch(acc),
+            _ => acc,
+        }
+    }
+}
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Puzzle {
     line: Vec<Inst>,
@@ -111,7 +140,7 @@ impl AdventOfCode for Puzzle {
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
-        1
+        self.line.iter().fold(2026, |acc, i| i.execute(acc)) as usize
     }
     fn part2(&mut self) -> Self::Output2 {
         // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
