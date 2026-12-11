@@ -12,7 +12,7 @@ use {
     serde::Serialize,
     std::{
         cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap},
+        collections::{BinaryHeap, HashMap, HashSet},
         hash::BuildHasherDefault,
         mem::swap,
     },
@@ -68,7 +68,7 @@ impl Inst {
 }
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Puzzle {
-    line: Vec<Inst>,
+    program: Vec<Inst>,
 }
 
 mod parser {
@@ -133,17 +133,78 @@ mod parser {
     }
 }
 
+impl Puzzle {
+    fn eval(&self, init: isize) -> isize {
+        self.program.iter().fold(init, |acc, i| i.execute(acc))
+    }
+    fn input_bands(&self) -> Vec<(isize, isize)> {
+        // TODO:
+        // 1. pick up the first number occurred in conditiom part
+        // 2. add offset to remaining numbers based on the first number
+        // 3. based on condition, divide an input range to two ranges
+    }
+}
+
 #[aoc(2026, 11)]
 impl AdventOfCode for Puzzle {
     fn prepare(&mut self, mut input: &str) -> Result<(), ParseError> {
-        self.line = parser::parse(&mut input)?;
+        self.program = parser::parse(&mut input)?;
         Ok(())
     }
     fn part1(&mut self) -> Self::Output1 {
-        self.line.iter().fold(2026, |acc, i| i.execute(acc)) as usize
+        self.eval(2026) as usize
     }
     fn part2(&mut self) -> Self::Output2 {
-        // let mut _: FxHashMap<_, _> = HashMap::<_, _, BuildHasherDefault<FxHasher>>::default();
-        2
+        let mut lit_set: HashSet<isize> = HashSet::new();
+        // for i in self.program.iter() {
+        //     let a1: &Arg;
+        //     let a2: &Arg;
+        //     let cond: &Option<Cond>;
+        //     match i {
+        //         Inst::Add(a, b, c) => {
+        //             a1 = a;
+        //             a2 = b;
+        //             cond = c;
+        //         }
+        //         Inst::Sub(a, b, c) => {
+        //             a1 = a;
+        //             a2 = b;
+        //             cond = c;
+        //         }
+        //     }
+        //     if let Arg::Lit(n) = a1 {
+        //         lit_set.insert(*n);
+        //     }
+        //     if let Arg::Lit(n) = a2 {
+        //         lit_set.insert(*n);
+        //     }
+        //     if let Some(c) = cond {
+        //         match c {
+        //             Cond::Lt(n) => lit_set.insert(*n),
+        //             Cond::Gt(n) => lit_set.insert(*n),
+        //         };
+        //     }
+        // }
+        let mut lits = lit_set.iter().copied().collect::<Vec<_>>();
+        lits.sort();
+        let s = lits.iter().min().unwrap();
+        let e = lits.iter().max().unwrap();
+        dbg!(lits.len());
+        dbg!(s, e);
+        let mut count: usize = 0;
+        for (band, range) in lits.windows(2).enumerate() {
+            let b = self.eval(range[0]);
+            let e = self.eval(range[1]);
+            if (b >= 2026 && e <= 2026) || (b <= 2026 && e >= 2026) {
+                for n in range[0]..range[1] {
+                    if self.eval(n) == 2026 {
+                        // println!("{band}{:?}, {n}", range);
+                        count += 1;
+                    }
+                }
+            }
+            dbg!(band);
+        }
+        count
     }
 }
