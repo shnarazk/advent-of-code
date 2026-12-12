@@ -1,10 +1,6 @@
 //! <https://adventofcode.com/2026/day/12>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
 use {
-    crate::framework::{AdventOfCode, ParseError, aoc},
-    serde::Serialize,
+    crate::framework::{AdventOfCode, ParseError, aoc_at},
     std::{
         cmp::Reverse,
         collections::{BinaryHeap, VecDeque},
@@ -44,13 +40,13 @@ fn port_cell(n: usize, side: usize) -> (usize, usize) {
 fn mundane_ports(shape: &MM) -> Ports {
     let n = shape.len();
     let mut ports = [[INF; 4]; 4];
-    for a in 0..4 {
+    for (a, ps) in ports.iter_mut().enumerate().take(4) {
         let (sx, sy) = port_cell(n, a);
         assert!(!shape[sy][sx], "middle port on side {a} is a wall");
         let grid = bfs(shape, (sx, sy));
-        for b in 0..4 {
+        for (b, p) in ps.iter_mut().enumerate().take(4) {
             let (x, y) = port_cell(n, b);
-            ports[a][b] = grid[y][x];
+            *p = grid[y][x];
         }
     }
     ports
@@ -90,10 +86,10 @@ fn expand(names: &MR, children: &[Ports]) -> Ports {
     for r in 0..n {
         for c in 0..n {
             let ports = &children[names[r][c] as usize];
-            for a in 0..4 {
-                for b in 0..4 {
-                    if a != b && ports[a][b] < INF {
-                        adj[node(r, c, a)].push((node(r, c, b), ports[a][b]));
+            for (a, ps) in ports.iter().enumerate().take(4) {
+                for (b, p) in ps.iter().enumerate().take(4) {
+                    if a != b && *p < INF {
+                        adj[node(r, c, a)].push((node(r, c, b), *p));
                     }
                 }
             }
@@ -112,10 +108,10 @@ fn expand(names: &MR, children: &[Ports]) -> Ports {
         node(y, x, side)
     };
     let mut out = [[INF; 4]; 4];
-    for a in 0..4 {
+    for (a, os) in out.iter_mut().enumerate() {
         let dist = dijkstra(&adj, outer(a));
-        for b in 0..4 {
-            out[a][b] = dist[outer(b)];
+        for (b, o) in os.iter_mut().enumerate() {
+            *o = dist[outer(b)];
         }
     }
     out
@@ -147,11 +143,10 @@ pub struct Puzzle {
 mod parser {
     use {
         super::{MM, MR},
-        crate::parser::parse_usize,
         winnow::{
             ModalResult, Parser,
-            ascii::{alphanumeric1, newline, space1},
-            combinator::{alt, repeat, separated, seq},
+            ascii::{alphanumeric1, newline},
+            combinator::{repeat, separated, seq},
             token::one_of,
         },
     };
@@ -188,8 +183,10 @@ mod parser {
     }
 }
 
-#[aoc(2026, 12)]
+#[aoc_at(2026, 12)]
 impl AdventOfCode for Puzzle {
+    type Output1 = usize;
+    type Output2 = String;
     fn prepare(&mut self, mut input: &str) -> Result<(), ParseError> {
         self.line = parser::parse(&mut input)?;
         Ok(())
@@ -213,6 +210,6 @@ impl AdventOfCode for Puzzle {
         d
     }
     fn part2(&mut self) -> Self::Output2 {
-        2026
+        "Completed 2026!".to_string()
     }
 }
