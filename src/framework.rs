@@ -152,9 +152,9 @@ where
                     if c.is_empty() {
                         ""
                     } else if c == &format!("{o:?}") {
-                        "✅"
+                        " ✅"
                     } else {
-                        "❌"
+                        " ❌"
                     }
                 };
                 write!(f, "Part2: {o:?}{m}")
