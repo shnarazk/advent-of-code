@@ -11,6 +11,8 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 
 ## 2026
 
+![](https://github.com/user-attachments/assets/bf636b81-8a5c-4446-8482-c9cacb0e3bb9)
+
 * [calendar](https://adventofcode.com/2026)
 * [execution times](https://github.com/shnarazk/advent-of-code/blob/main/src/y2026/README.md)
 
