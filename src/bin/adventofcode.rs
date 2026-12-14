@@ -28,7 +28,7 @@ use serde::Serialize;
 use {
     adventofcode::{
         aoc_arms, color,
-        framework::{AdventOfCode, ConfigAoC, DATA_DIR, JSON_DUMP_DIR},
+        framework::{AdventOfCode, ConfigAoC, DATA_DIR, DayResult, JSON_DUMP_DIR},
         kde, progress,
     },
     clap::Parser,
@@ -94,7 +94,7 @@ fn run_solver(mut config: ConfigAoC) {
         config.serialize = true;
     }
     let beg = Instant::now();
-    match config.year {
+    let result: DayResult = match config.year {
         #[cfg(feature = "y2015")]
         2015 => aoc_arms!(2015, 25),
         #[cfg(feature = "y2016")]
@@ -119,13 +119,17 @@ fn run_solver(mut config: ConfigAoC) {
         2025 => aoc_arms!(2025, 12),
         #[cfg(feature = "y2026")]
         2026 => aoc_arms!(2026, 12),
-        _ => println!(
-            "{}invalid year: {}{}",
-            color::RED,
-            config.year,
-            color::RESET
-        ),
+        _ => {
+            println!(
+                "{}invalid year: {}{}",
+                color::RED,
+                config.year,
+                color::RESET
+            );
+            return;
+        }
     };
+    println!("{}{}{}", color::BLUE, result.text, color::RESET);
     let end = Instant::now();
     println!(
         "{}# Total execution time: {:.1} msec.{}",
@@ -150,13 +154,14 @@ struct StatData {
 
 fn bench(config: ConfigAoC) {
     let last_day: usize = if config.year <= 2024 { 25 } else { 12 };
-    let results = (1..=last_day)
+    let year = config.year;
+    let outcomes = (1..=last_day)
         .map(|day| {
-            let year = config.year;
             let mut config = config.clone();
             config.day = Some(day);
-            let beg = Instant::now();
-            match config.year {
+            // Only part 3 runs both solvers and reports their elapsed time.
+            config.part = 3;
+            let result: DayResult = match config.year {
                 #[cfg(feature = "y2015")]
                 2015 => aoc_arms!(2015, 25),
                 #[cfg(feature = "y2016")]
@@ -181,21 +186,31 @@ fn bench(config: ConfigAoC) {
                 2025 => aoc_arms!(2025, 12),
                 #[cfg(feature = "y2026")]
                 2026 => aoc_arms!(2026, 12),
-                _ => println!("invalid year for benchmark: {}", config.year),
-            }
-            let end = Instant::now();
+                _ => panic!("invalid year for benchmark: {}", config.year),
+            };
+            println!("{}{}{}", color::BLUE, result.text, color::RESET);
+            result
+        })
+        .collect::<Vec<DayResult>>();
+    let results = outcomes
+        .iter()
+        .enumerate()
+        .map(|(i, outcome)| {
+            let day = i + 1;
+            let time = outcome
+                .time
+                .unwrap_or_else(|| panic!("day {day}: no elapsed time reported"));
             progress!(format!(
                 "{}day{:2}: {:?}{}",
                 color::MAGENTA,
                 day,
-                (end - beg).as_secs_f64() * 1000.0,
+                time,
                 color::RESET,
             ));
-            // (day, (end - beg).as_secs_f64() * 1000.0)
             ResultData {
                 year,
                 day,
-                time: ((end - beg).as_secs_f64() * 1000.0).max(0.01),
+                time: time.max(0.01),
             }
         })
         .collect::<Vec<_>>();
@@ -246,7 +261,7 @@ fn bench(config: ConfigAoC) {
     println!("|   day | time(ms)|");
     println!("|------:|--------:|");
     for result in results.iter() {
-        println!("| day{:<2} | {:>7.1} |", result.day, result.time);
+        println!("|    {:<2} | {:>7.1} |", result.day, result.time);
     }
     println!(
         "| y{} | {:>7.1} |",
