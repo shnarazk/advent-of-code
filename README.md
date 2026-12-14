@@ -22,6 +22,8 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 - day10: tiny changes in implementation make big differences: my first heuristics was not good
 - day11: `preimage`: build the inverse function
 
+![](misc/hist-2026.svg)
+
 ## 2025
 
 ![](https://github.com/user-attachments/assets/d9a87d41-bef7-4706-9568-6cc883dfd962)
