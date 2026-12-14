@@ -165,6 +165,29 @@ where
     }
 }
 
+/// The outcome of one day's solver with its output types erased, so that every year's `aoc_arms!` arm has the same type.
+pub struct DayResult {
+    /// Elapsed milliseconds of both parts; present only when part 3 was run.
+    pub time: Option<f64>,
+    /// The answer as `Answer` displays it.
+    pub text: String,
+}
+
+impl<O1, O2> From<Answer<O1, O2>> for DayResult
+where
+    O1: fmt::Debug + Eq,
+    O2: fmt::Debug + Eq,
+{
+    fn from(answer: Answer<O1, O2>) -> Self {
+        let text = answer.to_string();
+        let time = match answer {
+            Answer::Answers(_, _, t) => Some(t),
+            _ => None,
+        };
+        DayResult { time, text }
+    }
+}
+
 /// A custom error type for errors during reading data file
 #[derive(Debug, Eq, PartialEq)]
 pub struct ParseError;

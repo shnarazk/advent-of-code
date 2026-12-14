@@ -75,6 +75,7 @@ pub fn aoc_at(attrs: TokenStream, input: TokenStream) -> TokenStream {
     TokenStream::from(implementation.to_token_stream())
 }
 
+/// Expands to a `match` on `config.day` that evaluates to the chosen day's `DayResult`.
 // #[aco_arms(2021, 25)]
 #[proc_macro]
 pub fn aoc_arms(attrs: TokenStream) -> TokenStream {
@@ -96,12 +97,8 @@ pub fn aoc_arms(attrs: TokenStream) -> TokenStream {
         (day_from..=day_to)
             .map(|d| {
                 format!(
-                    "Some({}) => {{ println!(\"{}{{}}{}\", y{:0>4}::day{:0>2}::Puzzle::solve(config));}}",
-                    d,
-                    color::BLUE,
-                    color::RESET,
-                    year,
-                    d,
+                    "Some({}) => DayResult::from(y{:0>4}::day{:0>2}::Puzzle::solve(config)),",
+                    d, year, d,
                 )
             })
             .collect::<Vec<String>>()
