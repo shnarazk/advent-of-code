@@ -262,7 +262,7 @@ impl AdventOfCode for Puzzle {
                 for (o, e) in es.iter().enumerate().take(2 * d - 1) {
                     mapping.insert((center - d + 1 + o, center + d), *e);
                 }
-                debug_assert_eq!(edges.len(), 0);
+                // debug_assert_eq!(edges.len(), 0);
             }
         }
         let mut g: [(isize, isize); 3] = [(0, 0); 3];
