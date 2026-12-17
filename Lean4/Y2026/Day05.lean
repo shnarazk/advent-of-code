@@ -25,11 +25,9 @@ def Op.exec (op : Op) (reg : Nat) := Id.run do
   | M n => return reg * n
   | D n => return reg / n
   | T f t =>
-    let rep := s!"{reg}"
     let f := s!"{f}".chars.toArray[0]!
     let t := s!"{t}".chars.toArray[0]!
-    let r := rep.chars |>.map (fun c ↦ if c == f then t else c) |>.joinString |>.toNat!
-    return r
+    return s!"{reg}".chars.map (fun c ↦ if c == f then t else c) |>.joinString.toNat!
   | Oct =>
     let mut n := reg
     let mut res := 0
@@ -56,10 +54,8 @@ def parse_a := Op.A <$> (pstring "[" *> number <* pstring "]")
 
 def parse_m := Op.M <$> (pstring "[*" *> number <* pstring "]")
 def parse_d : Parser Op := Op.D <$> (pstring "[/" *> number <* pstring "]")
-def parse_t : Parser Op := do
-  let a ← pstring "[" *> number <* pstring "->"
-  let b ← number <* pstring "]"
-  return (Op.T a b)
+def parse_t : Parser Op :=
+  Op.T <$> (pstring "[" *> number <* pstring "->") <*> (number <* pstring "]")
 def parse_oct : Parser Op := (fun _ ↦ Op.Oct) <$> pstring "[oct]"
 def parse_bksp : Parser Op := (fun _ ↦ Op.Bksp) <$> pstring "[bksp]"
 def parse_op : Parser Op := do
@@ -84,9 +80,7 @@ def expand (ops : Array Op) (level init : Nat) (set : HashSet Nat) : HashSet Nat
   set
 
 def solve (exp : Input) : Nat := Id.run do
-  let mut set : HashSet Nat := HashSet.emptyWithCapacity 1000
-  set := expand exp 0 0 set
-  set.iter.sum
+  expand exp 0 0 (HashSet.emptyWithCapacity 1000) |>.iter.sum
 
 end Part1
 
@@ -97,14 +91,10 @@ partial def expand (ops : Array Op) (init : Nat) (set : HashSet Nat) : HashSet N
   for op in ops do
     let val := op.exec init
     if val > 9999 || set.contains val then continue
-    set := set.insert val
-    set := expand ops val set
+    set := expand ops val (set.insert val)
   set
 
-def solve (exp : Input) : Nat := Id.run do
-  let mut set : HashSet Nat := HashSet.emptyWithCapacity 1000
-  set := expand exp 0 set
-  set.iter.sum
+def solve (exp : Input) : Nat := Id.run do expand exp 0 (HashSet.emptyWithCapacity 1000) |>.iter.sum
 
 end Part2
 
