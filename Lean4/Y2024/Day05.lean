@@ -48,7 +48,7 @@ def solve (input : Input) : Nat :=
       input.rules.all (fun (a, b) ↦
         let i := occurs.get? a
         let j := occurs.get? b
-        i == none || j == none || (i.unwrapOr 0) < (j.unwrapOr 0)))
+        i == none || j == none || (i.getD 0) < (j.getD 0)))
     |>.map (fun l ↦ l[l.size / 2]!)
     |>.sum
 
@@ -71,7 +71,7 @@ def solve (input : Input) : Nat :=
       ! input.rules.all (fun (a, b) ↦
         let i := occurs.get? a
         let j := occurs.get? b
-        i == none || j == none || (i.unwrapOr 0) < (j.unwrapOr 0)))
+        i == none || j == none || (i.getD 0) < (j.getD 0)))
     |>.map (topologySort input.rules ·.toList)
     |>.map (fun l ↦ l[l.length / 2]!)
     |>.sum

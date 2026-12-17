@@ -58,8 +58,7 @@ def Circuit.ofChar (c : Char) : Circuit :=
 
 #guard ((Circuit.ofChar 'F') |> toString) == "J"
 
-def startPosition (self : Rect Circuit) : Idx₂ :=
-  self.findPosition? (· == Circuit.s) |>.unwrapOr (0, 0)
+def startPosition (self : Rect Circuit) : Idx₂ := self.findPosition? (· == Circuit.s) |>.getD (0, 0)
 
 @[inline]
 def dest (mat : Rect Circuit) (vec : Vec₂ × Vec₂) : Vec₂ × Vec₂ :=
@@ -171,8 +170,8 @@ def mkLoop (self : Rect Circuit) (limit : Nat) (start : Idx₂) (path : List Idx
   | 0 => []
   | lim' + 1 =>
     let v'v := dest self vec
-    let v1 : Idx₂ := ((↑v'v.fst) : Option Idx₂).unwrapOr (0, 0)
-    let v2 : Idx₂ := ((↑v'v.snd) : Option Idx₂).unwrapOr (0, 0)
+    let v1 : Idx₂ := ((↑v'v.fst) : Option Idx₂).getD (0, 0)
+    let v2 : Idx₂ := ((↑v'v.snd) : Option Idx₂).getD (0, 0)
     if v1.fst == v2.fst && v1.snd == v2.snd then
       if v2.fst == start.fst && v2.snd == start.snd then path ++ [v1] else []
     else

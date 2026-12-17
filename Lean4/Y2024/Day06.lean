@@ -86,7 +86,7 @@ partial def traceMove
     if obstructions.contains p then
       let turned := self.turn
       let pre' := some turned
-      let self' := (turned.moveTo <| (turned.nextPos size).unwrapOr p)
+      let self' := (turned.moveTo <| (turned.nextPos size).getD p)
       traceMove self' size obstructions pre' hash'
     else
       let pre' := some self

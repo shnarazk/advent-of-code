@@ -38,7 +38,7 @@ instance : ToString (Rect Kind) where
       |> ("\n" ++ ·)
 
 def propagate (r : Rect Kind) (pos : Idx₂) (dir : Dir) : List (Idx₂ × Dir) :=
-  let k := r[pos]?.unwrapOr Kind.E
+  let k := r[pos]?.getD Kind.E
   let w := r.width - 1
   let h := r.height - 1
   let pos' : Vec₂ := ↑pos
@@ -46,7 +46,7 @@ def propagate (r : Rect Kind) (pos : Idx₂) (dir : Dir) : List (Idx₂ × Dir) 
   let go_e := (pos.snd < w : Bool).map (K (pos' + Dir.E, Dir.E))
   let go_s := (pos.fst < h : Bool).map (K (pos' + Dir.S, Dir.S))
   let go_w := (0 < pos.snd : Bool).map (K (pos' + Dir.W, Dir.W))
-  let toIdx := fun (p, d) ↦ (((↑p : Option Idx₂).unwrapOr (0, 0), d))
+  let toIdx := fun (p, d) ↦ (((↑p : Option Idx₂).getD (0, 0), d))
   match dir, k with
   | Dir.N, Kind.V => [go_n] |>.filterMap I |>.map toIdx
   | Dir.N, Kind.H => [go_e, go_w] |>.filterMap I |>.map toIdx
@@ -133,7 +133,7 @@ def maximize (r : Rect Kind) : Nat :=
     |>.filterMap (fun (p, d) ↦ ((↑p) : Option Idx₂).map (fun p' ↦ (p', d)))
     |>.map (evaluate r ·)
     |>.max?
-    |>.unwrapOr 0
+    |>.getD 0
 
 def solve (rs : Array (Rect Kind)) : Nat := rs.map maximize |> sum
 

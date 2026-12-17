@@ -132,14 +132,14 @@ def evaluate_at (accum' : Rect Bool) (grid : Rect Char) (i j : Nat) : Rect Bool 
       |>.fold
         (fun (acc : HashMap Nat (Array (Nat × Bool))) ps ↦
           let (pos, spin) := ps
-          acc.alter pos.fst (fun ol ↦ some <| (ol.unwrapOr #[]).push (pos.snd, spin)))
+          acc.alter pos.fst (fun ol ↦ some <| (ol.getD #[]).push (pos.snd, spin)))
         (HashMap.emptyWithCapacity 100)
   let vss : HashMap Nat (Array (Nat × Bool)) :=
     seg_v.iter
       |>.fold
         (fun (acc : HashMap Nat (Array (Nat × Bool))) ps ↦
           let (pos, spin) := ps
-          acc.alter pos.snd (fun ol ↦ some <| (ol.unwrapOr #[]).push (pos.fst, spin)))
+          acc.alter pos.snd (fun ol ↦ some <| (ol.getD #[]).push (pos.fst, spin)))
         (HashMap.emptyWithCapacity 100)
   (accum, count * (count_sides hss + count_sides vss))
 

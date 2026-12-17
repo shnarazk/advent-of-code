@@ -71,7 +71,7 @@ def solve (input : Input) : Nat :=
       |>.flatMap (fun (i, l) ↦
         Array.replicate l (if i % 2 == 0 then some ((i + 1) / 2) else none) |>.iter)
       |>.toArray
-  swap disc 0 (disc.size - 1) |>.iter |>.enumerate |>.map (fun (i, v) ↦ i * v.unwrapOr 0) |>.sum
+  swap disc 0 (disc.size - 1) |>.iter |>.enumerate |>.map (fun (i, v) ↦ i * v.getD 0) |>.sum
 
 end Part1
 

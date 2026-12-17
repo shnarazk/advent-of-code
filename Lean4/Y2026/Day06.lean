@@ -48,3 +48,5 @@ end Part2
 public def solve := AocProblem.config 2026 06 parser.parse Part1.solve Part2.solve
 
 end Y2026.Day06
+
+
