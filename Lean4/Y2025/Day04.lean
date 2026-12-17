@@ -16,15 +16,10 @@ deriving BEq
 instance : ToString Input where
   toString s := s!"{s.grid}"
 
-def dir8 :=
-  [ Dir.N.asVec₂
-  , Dir.E.asVec₂
-  , Dir.S.asVec₂
-  , Dir.W.asVec₂
-  , Dir.N + Dir.E
-  , Dir.E + Dir.S
-  , Dir.S + Dir.W
-  , Dir.W + Dir.N ]
+def dir8 := [
+  Dir.N.asVec₂, Dir.E.asVec₂, Dir.S.asVec₂, Dir.W.asVec₂, Dir.N + Dir.E, Dir.E + Dir.S,
+  Dir.S + Dir.W, Dir.W + Dir.N
+]
 
 @[inline]
 def depends (grid : HashSet Vec₂) (pos : Vec₂) : List Vec₂ :=
@@ -42,8 +37,8 @@ open Std.Internal.Parsec.String
 def parse_line := repeated ((· == '@') <$> (pchar '.' <|> pchar '@'))
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := (Input.mk ∘ Rect.of2DMatrix) <$> separated parse_line eol
+where
+  parser : Parser Input := (Input.mk ∘ Rect.of2DMatrix) <$> separated parse_line eol
 
 end parser
 
@@ -71,7 +66,8 @@ def solve (input : Input) : Nat := Id.run do
         flow := flow.erase toRemove
         removed := removed + 1
         for next in nexts do
-          let some depends := flow.get? next | panic! ""
+          let some depends := flow.get? next
+            | panic! ""
           let depends' := depends.erase toRemove
           flow := flow.insert next depends'
           if depends'.length < 4 then

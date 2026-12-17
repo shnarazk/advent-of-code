@@ -44,17 +44,21 @@ def W (f : α → α → β) (a : α) := f a a
 @[inline]
 def C (f : α → β → γ) (b : β) (a : α) : γ := f a b
 
-/-- Composition: λf g a. f (g a)
+/--
+Composition: λf g a. f (g a)
 - Use `f ∘' g` notation instead of a direct call
-- -/
+-
+-/
 @[inline, reducible]
 def B (f : β → γ) (g : α → β) (a : α) := f (g a)
 
-@[inherit_doc] infixr:80 " ∘' " => B
+@[inherit_doc]
+infixr:80 " ∘' " => B
 
 #guard ((· + 2) ∘' (· + 1)) (8 : Nat) = 11
 
-/-- Monadic After: λf g a. f a (g a)
+/--
+Monadic After: λf g a. f a (g a)
 - `D` is the dyadic version,
 - `T` is the mirror version,
 -/
@@ -65,9 +69,11 @@ def S (f : α → β → γ) (g : α → β) (a : α) := f a (g a)
 @[inline]
 def D (f : α → γ → δ) (a : α) (g : β → γ) (b : β) := f a (g b)
 
-/-- Monadic Before: λf g.λ a. f (g a) a
+/--
+Monadic Before: λf g.λ a. f (g a) a
 - _This is not included in the paper._
-- `S` is the mirror version. -/
+- `S` is the mirror version.
+-/
 @[inline]
 def T (f : β → α → γ) (g : α → β) : α → γ := fun a ↦ f (g a) a
 
@@ -95,7 +101,8 @@ def E (f : α → δ → ε) (a : α) (g : β → γ → δ) (b : β) (c : γ) :
 def Φ₁ (f : γ → γ → δ) (g h : α → β → γ) (a : α) (b : β) := f (g a b) (h a b)
 
 /-- A variant of Dyadic 3-train? -/
-def E' (f : γ → ζ → η) (g : α → β → γ) (h : δ → ε → ζ) (a : α) (b : β) (c : δ) (d : ε) := f (g a b) (h c d)
+def E' (f : γ → ζ → η) (g : α → β → γ) (h : δ → ε → ζ) (a : α) (b : β) (c : δ) (d : ε) :=
+  f (g a b) (h c d)
 
 /-- convert a binary function to a unary function taking a pair -/
 @[inline]
@@ -116,7 +123,7 @@ infixr:80 " ⟜ " => before
 
 /-- f ⊸ g = λa. g a (f a) -/
 @[inline]
-def after (f : α → β) (g :α → β → γ) (a : α) : γ := g a (f a)
+def after (f : α → β) (g : α → β → γ) (a : α) : γ := g a (f a)
 
 /-- Gryph ⊸ is `after` -/
 infixr:80 " ⊸ " => after
@@ -141,7 +148,7 @@ variable {α β γ δ ζ η ε : Type}
 @[inline]
 def both (f : α → β) (x : α × α) : β × β := (f x.fst, f x.snd)
 
-/--  apply a dyadic function to two pairs -/
+/-- apply a dyadic function to two pairs -/
 @[inline]
 def both2 (f : α → β → γ) (x : α × α) (y : β × β) : γ × γ := (f x.fst y.fst, f x.snd y.snd)
 

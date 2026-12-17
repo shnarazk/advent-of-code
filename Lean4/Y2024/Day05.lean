@@ -11,7 +11,8 @@ structure Input where
   updates : Array (Array Nat)
 deriving BEq, Repr
 
-instance : ToString Input where toString self := s!"{self.rules.size}/{self.updates.size}"
+instance : ToString Input where
+  toString self := s!"{self.rules.size}/{self.updates.size}"
 
 namespace parser
 
@@ -22,7 +23,7 @@ open Std.Internal.Parsec.String
 def prule := do
   let a ← number <* pchar '|'
   let b ← number
-  return (a,b)
+  return (a, b)
 -- #eval AoCParser.parse prule "34|12"
 
 def prules := do repeated (prule <* eol) <* eol
@@ -34,21 +35,20 @@ def pupdates := do separated pupdate eol
 -- #eval AoCParser.parse pupdates "1 2 4\n5 6 9\n4 2"
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := do Input.mk <$> prules <*> pupdates
+where
+  parser : Parser Input := do Input.mk <$> prules <*> pupdates
 
 end parser
 
 namespace Part1
 
 def solve (input : Input) : Nat :=
-  input.updates.filter
-      (fun v ↦
-        let occurs := v.iter.enumerate.map (fun (a, b) ↦ (b, a)) |>.toList |> Std.HashMap.ofList
-        input.rules.all (fun (a, b) ↦
-          let i := occurs.get? a
-          let j := occurs.get? b
-          i == none || j == none || (i.unwrapOr 0) < (j.unwrapOr 0)))
+  input.updates.filter (fun v ↦
+      let occurs := v.iter.enumerate.map (fun (a, b) ↦ (b, a)) |>.toList |> Std.HashMap.ofList
+      input.rules.all (fun (a, b) ↦
+        let i := occurs.get? a
+        let j := occurs.get? b
+        i == none || j == none || (i.unwrapOr 0) < (j.unwrapOr 0)))
     |>.map (fun l ↦ l[l.size / 2]!)
     |>.sum
 
@@ -56,26 +56,22 @@ end Part1
 
 namespace Part2
 
-partial
-def topologySort (rules: Array (Nat × Nat)) (l : List Nat) : List Nat :=
+partial def topologySort (rules : Array (Nat × Nat)) (l : List Nat) : List Nat :=
   let uppers := rules.filter (fun (a, b) ↦ (l.contains a) && (l.contains b)) |>.map (·.2)
   let lowers := rules.filter (fun (a, b) ↦ (l.contains a) && (l.contains b)) |>.map (·.1)
-  let cands := lowers.filter (fun n ↦ !uppers.contains n)
-         |> (Std.HashSet.ofArray ·)
-         |>.toArray
+  let cands := lowers.filter (fun n ↦ ! uppers.contains n) |> (Std.HashSet.ofArray ·) |>.toArray
   match cands with
-   | #[] => l
-    | #[top] => [top].append (topologySort rules (l.filter (· != top)))
-    | _ => panic! s!"impossible {cands}"
+  | #[] => l
+  | #[top] => [top].append (topologySort rules (l.filter (· != top)))
+  | _ => panic! s!"impossible {cands}"
 
 def solve (input : Input) : Nat :=
-  input.updates.filter
-      (fun v ↦
-        let occurs := v.iter.enumerate.map (fun (a, b) ↦ (b, a)) |>.toList |> Std.HashMap.ofList
-        !input.rules.all (fun (a, b) ↦
-          let i := occurs.get? a
-          let j := occurs.get? b
-          i == none || j == none || (i.unwrapOr 0) < (j.unwrapOr 0)))
+  input.updates.filter (fun v ↦
+      let occurs := v.iter.enumerate.map (fun (a, b) ↦ (b, a)) |>.toList |> Std.HashMap.ofList
+      ! input.rules.all (fun (a, b) ↦
+        let i := occurs.get? a
+        let j := occurs.get? b
+        i == none || j == none || (i.unwrapOr 0) < (j.unwrapOr 0)))
     |>.map (topologySort input.rules ·.toList)
     |>.map (fun l ↦ l[l.length / 2]!)
     |>.sum

@@ -26,7 +26,8 @@ structure Kde where
 def Kde.new (data : Array Float) (bandwidth : Option Float) : Option Kde := Id.run do
   if data.size < 2 then return none
   if data.any (!·.isFinite) then return none
-  let h : Float := match bandwidth with
+  let h : Float :=
+    match bandwidth with
     | none => silvermanBandwidth data
     | some b => b
   return if h > 0.0 && h.isFinite then some (Kde.mk data h) else none
@@ -43,7 +44,7 @@ def Kde.evaluateGrid (self : Kde) (lo hi : Float) (m : Nat) : Array (Float × Fl
 
 public def kde (data : Array Float) (lo hi : Float) (m : Nat) : Array (Float × Float) :=
   match Kde.new data none with
-  | none    => #[]
+  | none => #[]
   | some kd => kd.evaluateGrid lo hi m
 
 public def hist (data : Array Float) (lo hi : Float) (m : Nat) : Array (Nat × Float) := Id.run do

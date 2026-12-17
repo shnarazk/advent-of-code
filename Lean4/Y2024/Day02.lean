@@ -27,7 +27,7 @@ end parser
 
 def abs_diff (a b : Nat) : Nat := if a < b then b - a else a - b
 
-def between (a : Nat) (b : Nat × Nat): Bool := b.1 ≤ a && a ≤ b.2
+def between (a : Nat) (b : Nat × Nat) : Bool := b.1 ≤ a && a ≤ b.2
 
 def satisfy (levels : Array Nat) : Bool :=
   (levels.windows2.all (uncurry (· < ·)) || levels.windows2.all (uncurry (· > ·)))
@@ -42,8 +42,7 @@ end Part1
 namespace Part2
 
 def solve (inp : Input) : Nat :=
-  inp.filter (fun l ↦ satisfy l || (List.range l.size |>.map l.eraseIdx! |>.any satisfy))
-    |>.size
+  inp.filter (fun l ↦ satisfy l || (List.range l.size |>.map l.eraseIdx! |>.any satisfy)) |>.size
 
 end Part2
 

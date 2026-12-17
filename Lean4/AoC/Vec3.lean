@@ -20,8 +20,10 @@ deriving BEq, Hashable, Repr
 
 -- instance : BEq Vec₃ where beq a b := a.z == b.z && a.2 == b.2
 -- #eval (0, 0) == (1, 0)
-instance : ToString Vec₃ where toString v := s!"({v.z},{v.y},{v.x})"
-instance : Hashable Int64 where hash a := a.toUInt64
+instance : ToString Vec₃ where
+  toString v := s!"({v.z},{v.y},{v.x})"
+instance : Hashable Int64 where
+  hash a := a.toUInt64
 -- instance : Hashable Vec₃ where hash a := hash (a.1)o
 
 instance : HAdd Vec₃ Vec₃ Vec₃ where

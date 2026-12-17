@@ -17,7 +17,8 @@ open Std
 structure Input where
 deriving BEq, Hashable, Repr
 
-instance : ToString Input where toString _ := s!""
+instance : ToString Input where
+  toString _ := s!""
 
 namespace parser
 
@@ -26,8 +27,8 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := return Input.mk
+where
+  parser : Parser Input := return Input.mk
 
 #guard AoCParser.parse number "123" == some 123
 
@@ -45,9 +46,8 @@ def solve (_ : Input) : Nat := Id.run do 0
 
 end Part2
 
-public def solve := AocProblem.config 2026 10
-  ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
-  Part1.solve
-  Part2.solve
+public def solve :=
+  AocProblem.config 2026 10 ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
+    Part1.solve Part2.solve
 
 end Y2026.Day10

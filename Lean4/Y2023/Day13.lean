@@ -34,7 +34,7 @@ def mirroredᵥ (p : Idx₂) (v' : Nat) : Option Idx₂ :=
     let x' : Int := (v + v) - p.2 - 1
     if x' < r.width && 0 ≤ x' then some (p.1, x'.toNat) else none
   else
-    let x' : Int := ((↑ p.2) : Int) - v
+    let x' : Int := ((↑p.2) : Int) - v
     if v ≥ x' + 1 && 0 ≤ v - x' - 1 then some (p.1, (v - x' - 1).toNat) else none
 
 -- #eval r99.mirroredᵥ (Dim2.mk 4 5) 4
@@ -61,8 +61,8 @@ def maze_line := do
 def maze := many1 maze_line >>= pure ∘ Rect.of2DMatrix
 
 def parse : String → Option (Array (Rect Bool)) := AoCParser.parse parser
-  where
-    parser := separated maze eol
+where
+  parser := separated maze eol
 
 end parser
 
@@ -104,18 +104,16 @@ def smudgedₕ (n : Nat) : Option Nat :=
   if r.range
       |>.map (fun p ↦ r.mirroredₕ p n |>.mapOr (r[p]? != r[·]?) false)
       |>.filter (·)
-      |> (·.size = 2)
-  then
+      |> (·.size = 2) then
     some (n * 100)
   else
     none
 
 def smudgedᵥ (r : Rect Bool) (n : Nat) : Option Nat :=
   if r.range
-    |>.map (fun p ↦ r.mirroredᵥ p n |>.mapOr (r[p]? != r[·]?) false)
-    |>.filter (·)
-    |> (·.size = 2)
-  then
+      |>.map (fun p ↦ r.mirroredᵥ p n |>.mapOr (r[p]? != r[·]?) false)
+      |>.filter (·)
+      |> (·.size = 2) then
     some n
   else
     none

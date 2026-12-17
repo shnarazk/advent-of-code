@@ -14,9 +14,9 @@ namespace Y2026.Day07
 open Std
 
 inductive Desc where
-| at (n : String) (i j : Int)
-| from (n : String) (i j : Int) (a : String)
-| between (n a b : String)
+  | at (n : String) (i j : Int)
+  | from (n : String) (i j : Int) (a : String)
+  | between (n a b : String)
 
 /-- The input data. -/
 abbrev Input := Array Desc
@@ -47,8 +47,8 @@ def parse_between : Parser Desc := do
   return Desc.between n a b
 
 def parse : String → Option Input := AoCParser.parse (separated parser eol)
-  where
-    parser : Parser Desc := (attempt parse_at) <|> (attempt parse_from) <|> parse_between
+where
+  parser : Parser Desc := (attempt parse_at) <|> (attempt parse_from) <|> parse_between
 
 #guard AoCParser.parse number "123" == some 123
 
@@ -66,9 +66,9 @@ def solve (_ : Input) : Nat := Id.run do 0
 
 end Part2
 
-public def solve := AocProblem.config 2026 07
-  ((CiCL.T dbg (fun data ↦ s!"parsed as {data.getD #[] |>.size}")) ∘ parser.parse)
-  Part1.solve
-  Part2.solve
+public def solve :=
+  AocProblem.config 2026 07
+    ((CiCL.T dbg (fun data ↦ s!"parsed as {data.getD #[] |>.size}")) ∘ parser.parse) Part1.solve
+    Part2.solve
 
 end Y2026.Day07

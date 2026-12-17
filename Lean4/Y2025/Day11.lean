@@ -13,7 +13,8 @@ structure Input where
   flow : HashMap String (Array String)
 deriving BEq, Repr
 
-instance : ToString Input where toString s := s!"{s.names.size}, {s.flow.toList}"
+instance : ToString Input where
+  toString s := s!"{s.names.size}, {s.flow.toList}"
 
 namespace parser
 
@@ -30,8 +31,8 @@ def parse_line := do
 -- #eval AoCParser.parse parse_line "abv: qqq rew "
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := do
+where
+  parser : Parser Input := do
     let ar ← separated parse_line eol
     pure <| Input.mk (ar.iter.map (·.fst) |>.toArray) ar.iter.toHashMap
 
@@ -39,10 +40,8 @@ end parser
 
 namespace Part1
 
-partial
-def traverse
-    (map : HashMap String (Array String))
-    (table' : HashMap (String × String) Nat)
+partial def traverse
+    (map : HashMap String (Array String)) (table' : HashMap (String × String) Nat)
     (src dst : String)
     : Nat × HashMap (String × String) Nat := Id.run do
   match table'.get? (src, dst) with
@@ -67,10 +66,8 @@ end Part1
 
 namespace Part2
 
-partial
-def traverse
-    (map : HashMap String (Array String))
-    (table' : HashMap (String × String) Nat)
+partial def traverse
+    (map : HashMap String (Array String)) (table' : HashMap (String × String) Nat)
     (src dst : String)
     : Nat × HashMap (String × String) Nat := Id.run do
   match table'.get? (src, dst) with
@@ -78,7 +75,8 @@ def traverse
   | none =>
     let mut table := table'
     let mut pathes := 0
-    let some dests := map.get? src | return (0, table)
+    let some dests := map.get? src
+      | return (0, table)
     for dest in dests do
       let (c, t) := traverse map table dest dst
       pathes := pathes + c
@@ -97,15 +95,15 @@ def solve (input : Input) : Nat := Id.run do
   match fft_dac == 0, dac_fft == 0 with
   | false, false => return (panic s!"unexpected: {fft_dac}, {dac_fft}")
   | false, true =>
-      let (svr_fft, count') := traverse input.flow count "svr" "fft"
-      count := count'
-      let (dac_out, _) := traverse input.flow count "dac" "out"
-      return svr_fft * fft_dac * dac_out
+    let (svr_fft, count') := traverse input.flow count "svr" "fft"
+    count := count'
+    let (dac_out, _) := traverse input.flow count "dac" "out"
+    return svr_fft * fft_dac * dac_out
   | true, false =>
-      let (svr_dac, count') := traverse input.flow count "svr" "dac"
-      count := count'
-      let (fft_out, _) := traverse input.flow count "fft" "out"
-      return svr_dac * dac_fft * fft_out
+    let (svr_dac, count') := traverse input.flow count "svr" "dac"
+    count := count'
+    let (fft_out, _) := traverse input.flow count "fft" "out"
+    return svr_dac * dac_fft * fft_out
   | true, true => return (dbg s!"??" 0)
 
 end Part2

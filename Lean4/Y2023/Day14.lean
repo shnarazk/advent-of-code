@@ -11,25 +11,26 @@ open Dim2
 
 inductive Kind where
   | Round : Kind
-  | Cube  : Kind
+  | Cube : Kind
   | Empty : Kind
 deriving BEq, Repr, Hashable
 
-instance : Inhabited Kind where default := .Empty
+instance : Inhabited Kind where
+  default := .Empty
 
 instance : ToString Kind where
   toString : Kind → String
     | Kind.Round => "O"
-    | Kind.Cube  => "#"
+    | Kind.Cube => "#"
     | Kind.Empty => "."
 
 instance : ToString Dir where
   toString s :=
     match s with
-      | .N => "N"
-      | .E => "E"
-      | .S => "S"
-      | .W => "W"
+    | .N => "N"
+    | .E => "E"
+    | .S => "S"
+    | .W => "W"
 
 #guard Dir.N.turn.turn.turn.turn == Dir.N
 
@@ -43,50 +44,50 @@ def pullUp (self : Rect Kind) (dir : Dir) : Rect Kind :=
     (List.range width).foldl
       (fun m x ↦
         (List.range height).foldl
-          (fun (m, empty) y ↦
-            match m[(y, x)]? with
-            | some Kind.Round => (m.swap (empty, x) (y, x), empty + 1)
-            | some Kind.Cube  => (m, y + 1)
-            | _               => (m, empty))
-          (m, 0)
-        |>.fst)
+            (fun (m, empty) y ↦
+              match m[(y, x)]? with
+              | some Kind.Round => (m.swap (empty, x) (y, x), empty + 1)
+              | some Kind.Cube => (m, y + 1)
+              | _ => (m, empty))
+            (m, 0)
+          |>.fst)
       self
-   | .S =>
+  | .S =>
     (List.range width).foldl
-        (fun m x ↦
-          (List.range height|>.reverse).foldl
+      (fun m x ↦
+        (List.range height |>.reverse).foldl
             (fun (m, empty) y ↦
               match m[(y, x)]? with
               | some Kind.Round => (m.swap (empty, x) (y, x), empty - 1)
-              | some Kind.Cube  => (m, y - 1)
-              | _               => (m, empty))
+              | some Kind.Cube => (m, y - 1)
+              | _ => (m, empty))
             (m, self.width - 1)
           |>.fst)
-        self
-    | .E =>
-      (List.range height).foldl
-        (fun m y ↦
-          (List.range width |>.reverse).foldl
+      self
+  | .E =>
+    (List.range height).foldl
+      (fun m y ↦
+        (List.range width |>.reverse).foldl
             (fun (m, empty) x ↦
               match m[(y, x)]? with
               | some Kind.Round => (m.swap (y, empty) (y, x), empty - 1)
-              | some Kind.Cube  => (m, x - 1)
-              | _               => (m, empty))
+              | some Kind.Cube => (m, x - 1)
+              | _ => (m, empty))
             (m, self.width - 1)
           |>.fst)
-        self
-    | .W =>
-      (List.range height).foldl
-        (fun m y ↦
-          (List.range width).foldl
+      self
+  | .W =>
+    (List.range height).foldl
+      (fun m y ↦
+        (List.range width).foldl
             (fun (m, empty) x ↦
               match m[(y, x)]? with
               | some Kind.Round => (m.swap (y, empty) (y, x), empty + 1)
-              | some Kind.Cube  => (m, x + 1)
-              | _               => (m, empty))
+              | some Kind.Cube => (m, x + 1)
+              | _ => (m, empty))
             (m, 0)
           |>.fst)
-        self
+      self
 
 def spin : Rect Kind → Rect Kind := [.N, .W, .S, .E].foldl (·.pullUp ·)
 
@@ -100,8 +101,8 @@ def evaluate (self : Rect Kind) : Nat :=
         (fun c x ↦
           match self[(y, x)]? with
           | some Kind.Round => c + height - y
-          | some Kind.Cube  => c
-          | _               => c)
+          | some Kind.Cube => c
+          | _ => c)
         c)
     (0 : Nat)
 
@@ -115,21 +116,23 @@ open WinnowParsers
 open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
-def cell := (pchar 'O' *> pure Kind.Round) <|> (pchar '#' *> pure Kind.Cube) <|> (pchar '.' *> pure Kind.Empty)
+def cell :=
+  (pchar 'O' *> pure Kind.Round) <|> (pchar '#' *> pure Kind.Cube)
+    <|> (pchar '.' *> pure Kind.Empty)
 
 def maze_line := many1 cell <* eol
 
 def maze := many1 maze_line >>= pure ∘ Rect.of2DMatrix
 
 def parse : String → Option (Array (Rect Kind)) := AoCParser.parse parser
-  where
-    parser := separated maze eol
+where
+  parser := separated maze eol
 
 end parser
 
 namespace Part1
 
-def solve (as: Array (Rect Kind)) : Nat := as.map (·.pullUp Dir.N |>.evaluate) |>sum
+def solve (as : Array (Rect Kind)) : Nat := as.map (·.pullUp Dir.N |>.evaluate) |> sum
 
 end Part1
 
@@ -153,7 +156,8 @@ private def loopTo' (self : Rect Kind) (n : Nat) (memory : Std.HashMap (Rect Kin
       loopTo' next n (memory.insert next i') i'
 termination_by n - i
 
-def loopTo (self : Rect Kind) (n : Nat) : Nat := loopTo' self n Std.HashMap.emptyWithCapacity 0 |>.evaluate
+def loopTo (self : Rect Kind) (n : Nat) : Nat :=
+  loopTo' self n Std.HashMap.emptyWithCapacity 0 |>.evaluate
 
 def solve (as : Array (Rect Kind)) : Nat := as.map (loopTo · 1000000000) |> sum
 

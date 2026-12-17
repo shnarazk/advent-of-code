@@ -14,7 +14,7 @@ def Input.new (a : Array (Array Bool)) : Input := Id.run do
   let mut hs : HashSet (Int × Int) := HashSet.emptyWithCapacity 100
   for (l, i) in a.zipIdx do
     for (b, j) in l.zipIdx do
-      if b then hs := hs.insert (↑ i, ↑ j)
+      if b then hs := hs.insert (↑i, ↑j)
   hs
 
 namespace parser

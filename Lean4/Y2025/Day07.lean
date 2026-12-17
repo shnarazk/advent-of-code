@@ -13,7 +13,8 @@ structure Input where
   start : Nat
 deriving BEq
 
-instance : ToString Input where toString s := s!"{s.splitters}, {s.start}"
+instance : ToString Input where
+  toString s := s!"{s.splitters}, {s.start}"
 
 namespace parser
 
@@ -26,8 +27,8 @@ def parse_line := repeated parse_nmemonic
 def parse_input := separated parse_line eol
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := do
+where
+  parser : Parser Input := do
     let grid ← parse_input
     let mut start := 0
     let mut splitters : List (List Nat) := []

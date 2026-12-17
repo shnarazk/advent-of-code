@@ -28,14 +28,12 @@ def parse : String → Option Input := AoCParser.parse (separated parse_line eol
 end parser
 
 def exp
-    (ops : Array (Nat → Nat → Nat))
-    (threshold : Nat)
-    (l : List Nat)
+    (ops : Array (Nat → Nat → Nat)) (threshold : Nat) (l : List Nat)
     (subs : HashSet Nat := HashSet.emptyWithCapacity.insert 0)
     : Nat :=
   match l with
-    | [] => if subs.contains threshold then threshold else 0
-    | b :: rest => expand ops subs b threshold |> (exp ops threshold rest ·)
+  | [] => if subs.contains threshold then threshold else 0
+  | b :: rest => expand ops subs b threshold |> (exp ops threshold rest ·)
 
 def solve₁ (input : Input) : Nat :=
   input.map (fun (val, v) ↦ exp #[(· + ·), (· * ·)] val v.toList) |> sum
@@ -51,13 +49,13 @@ def shift (a b : Nat) (b0 : Nat := b) : Nat :=
 
 def search (goal : Nat) (numbers : Array Nat) : Nat := Id.run do
   let end_index := numbers.size
-  let mut to_visit :  BinomialHeap (Nat × Nat) _ := mkBinomialHeap (Nat × Nat) (·.1 > ·.1)
+  let mut to_visit : BinomialHeap (Nat × Nat) _ := mkBinomialHeap (Nat × Nat) (·.1 > ·.1)
   to_visit := to_visit.insert (numbers[0]!, 1)
   repeat
-    let some (state, to_visit'):= to_visit.deleteMin | break
+    let some (state, to_visit') := to_visit.deleteMin
+      | break
     to_visit := to_visit'
-    if state.2 == end_index
-    then
+    if state.2 == end_index then
       if state.1 == goal then return goal
     else
       let operand := numbers[state.2]!

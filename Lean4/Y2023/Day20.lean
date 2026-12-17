@@ -17,7 +17,8 @@ abbrev Label := String
 
 structure Input where
 deriving BEq, Repr
-instance : ToString Input where toString _ := s!""
+instance : ToString Input where
+  toString _ := s!""
 
 inductive Mdl where
   | Broadcaster
@@ -26,47 +27,47 @@ inductive Mdl where
 
 instance : Hashable Mdl where
   hash
-  | Mdl.Broadcaster => 0
-  | Mdl.FlipFlop l b => hash (l, b)
-  | Mdl.Conjunction l s => hash (l, s.toList)
+    | Mdl.Broadcaster => 0
+    | Mdl.FlipFlop l b => hash (l, b)
+    | Mdl.Conjunction l s => hash (l, s.toList)
 
 instance : BEq Mdl where
   beq : Mdl → Mdl → Bool
-  | .Broadcaster     , .Broadcaster      => true
-  | .FlipFlop l₁ _   , .FlipFlop l₂ _    => l₁ == l₂
-  | .Conjunction l₁ _, .Conjunction l₂ _ => l₁ == l₂
-  | _                , _                 => false
+    | .Broadcaster, .Broadcaster => true
+    | .FlipFlop l₁ _, .FlipFlop l₂ _ => l₁ == l₂
+    | .Conjunction l₁ _, .Conjunction l₂ _ => l₁ == l₂
+    | _, _ => false
 
 instance : ToString Mdl where
   toString : Mdl → String
-    | Mdl.Broadcaster     => "Broadcaster"
-    | Mdl.FlipFlop l s    => s!"FF:{l}({s})"
+    | Mdl.Broadcaster => "Broadcaster"
+    | Mdl.FlipFlop l s => s!"FF:{l}({s})"
     | Mdl.Conjunction l s => s!"Con:{l}({s.toList})"
 -- #eval Mdl.FlipFlop "ab"
 -- #eval Mdl.Conjunction "ab"
 
 def Mdl.label : Mdl → Label
-  | Mdl.Broadcaster    => "broadcaster"
-  | Mdl.FlipFlop l _    => l
+  | Mdl.Broadcaster => "broadcaster"
+  | Mdl.FlipFlop l _ => l
   | Mdl.Conjunction l _ => l
 
 def Mdl.pulse : Mdl → (Label × Bool) → Mdl × Option (Label × Bool)
-  | Mdl.Broadcaster,           _ => (Mdl.Broadcaster, some ("broadcaster", false))
-  | Mdl.FlipFlop l b, (_, false) => (Mdl.FlipFlop l !b   , some (l, !b))
-  | Mdl.FlipFlop l b,  (_, true) => (Mdl.FlipFlop l b    , none)
+  | Mdl.Broadcaster, _ => (Mdl.Broadcaster, some ("broadcaster", false))
+  | Mdl.FlipFlop l b, (_, false) => (Mdl.FlipFlop l !b, some (l, !b))
+  | Mdl.FlipFlop l b, (_, true) => (Mdl.FlipFlop l b, none)
   | Mdl.Conjunction l s, (l', b) =>
-     let s' := s.insert l' b      ; (Mdl.Conjunction l s', some (l, !s'.values.all I))
+    let s' := s.insert l' b; (Mdl.Conjunction l s', some (l, ! s'.values.all I))
 -- #eval (Mdl.FlipFlop "ff" false).pulse ("a", false)
 
 def Mdl.link : Mdl → Mdl → Mdl
-  | Mdl.Broadcaster     , Mdl.Conjunction l s => Mdl.Conjunction l (s.insert "" false)
-  | Mdl.FlipFlop l' _   , Mdl.Conjunction l s => Mdl.Conjunction l (s.insert l' false)
+  | Mdl.Broadcaster, Mdl.Conjunction l s => Mdl.Conjunction l (s.insert "" false)
+  | Mdl.FlipFlop l' _, Mdl.Conjunction l s => Mdl.Conjunction l (s.insert l' false)
   | Mdl.Conjunction l' _, Mdl.Conjunction l s => Mdl.Conjunction l (s.insert l' false)
-  | _                   , d                   => d
+  | _, d => d
 
 structure Rule where
   module : Mdl
-  dests  : Array String
+  dests : Array String
 deriving BEq
 
 instance : ToString Rule where
@@ -74,8 +75,8 @@ instance : ToString Rule where
 
 structure Pulse where
   source : Label
-  dest   : Label
-  value  : Bool
+  dest : Label
+  value : Bool
 deriving BEq
 
 instance : Inhabited Pulse where
@@ -96,8 +97,10 @@ def Circuit.toHashable (self : Circuit) (l : List Bool) : List Mdl × List Bool 
 
 def Circuit.get (self : Circuit) (lebel : Label) : Option Node := self.circuit.get? lebel
 
-def Circuit.insert (self : Circuit) (label : Label) (node : Node) :=
-  { self with circuit := self.circuit.insert label node }
+def Circuit.insert (self : Circuit) (label : Label) (node : Node) := {
+  self with
+  circuit := self.circuit.insert label node
+}
 
 def Circuit.new (rules : Array Rule) : Circuit :=
   rules.foldl
@@ -107,8 +110,7 @@ def Circuit.new (rules : Array Rule) : Circuit :=
           if let some (Mdl.Conjunction l s, d') := c.get dest then
             c.insert dest (Mdl.Conjunction l (s.insert r.module.label false), d')
           else
-            c
-        )
+            c)
         c)
     (rules.foldl
       (fun c r => c.insert r.module.label (r.module, r.dests))
@@ -116,7 +118,7 @@ def Circuit.new (rules : Array Rule) : Circuit :=
 
 abbrev Queue := Std.Queue Pulse
 
-def Circuit.propagate (self : Circuit) (queue : Queue) (pulse : Pulse): Circuit × Queue :=
+def Circuit.propagate (self : Circuit) (queue : Queue) (pulse : Pulse) : Circuit × Queue :=
   if let some (m, dests) := self.get pulse.dest then
     let (m', output) := m.pulse (pulse.source, pulse.value)
     (
@@ -124,26 +126,36 @@ def Circuit.propagate (self : Circuit) (queue : Queue) (pulse : Pulse): Circuit 
       if let some (label, value) := output then
         dests.foldl (fun q dest ↦ q.enqueue (Pulse.mk label dest value)) queue
       else
-        queue)
+        queue
+    )
   else
     (self, queue)
 
-instance : ToString Circuit where toString self := s!"{self.pulse_l}:{self.pulse_h}\n{self.circuit.toList.toString}"
+instance : ToString Circuit where
+  toString self :=
+    s!"{self.pulse_l}:{self.pulse_h}\
+      \n{self.circuit.toList.toString}"
 
 /-
 Caveat: `partial` is not a silver-bullet.
 We need to rewrite to use a decreasing counter explicitly.
 -/
-private partial
-def run_pulse' (circuit : Circuit) (queue : Queue) (dest_port : Label) (outputs : List Bool) (limit : Nat) : Circuit × List Bool :=
+private partial def run_pulse'
+    (circuit : Circuit) (queue : Queue) (dest_port : Label) (outputs : List Bool) (limit : Nat)
+    : Circuit × List Bool :=
   match limit with
   | 0 => (circuit, outputs)
   | n + 1 =>
     if let some (pulse, q') := queue.dequeue? then
-     let c' := if pulse.value then
-          { circuit with pulse_h := circuit.pulse_h + 1 }
-        else
-          { circuit with pulse_l := circuit.pulse_l + 1 }
+      let c' :=
+        if pulse.value then {
+          circuit with
+          pulse_h := circuit.pulse_h + 1
+        }
+        else {
+          circuit with
+          pulse_l := circuit.pulse_l + 1
+        }
       if pulse.dest = dest_port then
         run_pulse' c' q' dest_port (outputs ++ [pulse.value]) (n + 1)
       else
@@ -152,7 +164,8 @@ def run_pulse' (circuit : Circuit) (queue : Queue) (dest_port : Label) (outputs 
     else
       (circuit, outputs)
 
-def Circuit.run_pulse (circuit : Circuit) (dest_port : Label) (limit : Nat := 1000) : Circuit × List Bool :=
+def Circuit.run_pulse (circuit : Circuit) (dest_port : Label) (limit : Nat := 1000)
+    : Circuit × List Bool :=
   run_pulse' circuit (Queue.empty.enqueue default) dest_port [] limit
 
 namespace parser
@@ -163,19 +176,17 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def pmodule := pbroadcaster <|> pflipflop <|> pconjunction
-  where
-    pbroadcaster := pstring "broadcaster"  *> return Mdl.Broadcaster
-    pflipflop := do
-      let l ← pchar '%' *> alphabets
-      return Mdl.FlipFlop l false
-    pconjunction := do
-      let l ← pchar '&' *> alphabets
-      return Mdl.Conjunction l HashMap.emptyWithCapacity
+where
+  pbroadcaster := pstring "broadcaster" *> return Mdl.Broadcaster
+  pflipflop := do
+    let l ← pchar '%' *> alphabets
+    return Mdl.FlipFlop l false
+  pconjunction := do
+    let l ← pchar '&' *> alphabets
+    return Mdl.Conjunction l HashMap.emptyWithCapacity
 
 #guard AoCParser.parse pmodule "broadcaster" == some Mdl.Broadcaster
-#guard
-  AoCParser.parse pmodule "&inv"
-    == some (Mdl.Conjunction "inv" HashMap.emptyWithCapacity)
+#guard AoCParser.parse pmodule "&inv" == some (Mdl.Conjunction "inv" HashMap.emptyWithCapacity)
 
 def pdests := separated alphabets (pstring ", ")
 
@@ -187,49 +198,40 @@ def pline := do
   let o ← pdests
   return Rule.mk m o
 
-#guard
-  AoCParser.parse pline "%a -> inv, con"
-    == some (Rule.mk (Mdl.FlipFlop "a" false) #["inv", "con"])
+#guard AoCParser.parse pline "%a -> inv, con"
+  == some (Rule.mk (Mdl.FlipFlop "a" false) #["inv", "con"])
 
 def parse : String → Option (Array Rule) := AoCParser.parse parser
-  where
-    parser := separated pline eol
+where
+  parser := separated pline eol
 -- #eval parse "%a -> inv, con\n&inv -> b"
 
 end parser
 
 namespace Part1
 
-partial
-def runUpto (circuit : Circuit) : Nat → Circuit
+partial def runUpto (circuit : Circuit) : Nat → Circuit
   | 0 => circuit
   | n + 1 => circuit.run_pulse "output" |> (runUpto ·.fst n)
 
-def solve (a : Array Rule) : Nat :=
-  runUpto (Circuit.new a) 1000 |> (fun c ↦ c.pulse_l * c.pulse_h)
+def solve (a : Array Rule) : Nat := runUpto (Circuit.new a) 1000 |> (fun c ↦ c.pulse_l * c.pulse_h)
 
 end Part1
 
 namespace Part2
 
-partial
-def subcircuit' (circuit : Circuit) (visited : HashMap Label Node) :
-    List Label → HashMap Label Node
+partial def subcircuit' (circuit : Circuit) (visited : HashMap Label Node)
+    : List Label → HashMap Label Node
   | [] => visited
   | root :: to_visit =>
-    let senders : List Label := circuit.circuit.toList.filter
-        (fun (_, node) ↦ node.snd.contains root)
-      |>.map (·.fst)
-    subcircuit'
-      circuit
-      (if let some r := circuit.get root then visited.insert root r else visited)
+    let senders : List Label :=
+      circuit.circuit.toList.filter (fun (_, node) ↦ node.snd.contains root) |>.map (·.fst)
+    subcircuit' circuit (if let some r := circuit.get root then visited.insert root r else visited)
       (senders.foldl
         (fun l lbl ↦ if visited.contains lbl || l.contains lbl then l else lbl :: l)
         to_visit)
 
-/-
-Return a subcircuit consisted of all modules to compute root's value.
--/
+/- Return a subcircuit consisted of all modules to compute root's value. -/
 def subcircuit (circuit : Circuit) (root : Label) : Circuit :=
   Circuit.mk (subcircuit' circuit HashMap.emptyWithCapacity [root]) 0 0
 
@@ -237,8 +239,9 @@ abbrev CircuitState := List Mdl × List Bool
 
 def LOOP_LIMIT := 8000
 
-partial
-def findLoop' (dest : Label) (circuit : Circuit) (history : HashMap CircuitState Nat) (n : Nat) : Nat × Nat :=
+partial def findLoop'
+    (dest : Label) (circuit : Circuit) (history : HashMap CircuitState Nat) (n : Nat)
+    : Nat × Nat :=
   if LOOP_LIMIT < n then
     dbg s!"findLoop' dest:{dest}, n:{n} h:{history.size}" (0, 0)
   else
@@ -253,14 +256,13 @@ def findLoop' (dest : Label) (circuit : Circuit) (history : HashMap CircuitState
     else
       findLoop' dest next.fst (history.insert h n) (n + 1)
 
-/--
-return loop_length × intro_length
--/
-def findLoop (circuit : Circuit) (port : Label): Nat × Nat :=
+/-- return loop_length × intro_length -/
+def findLoop (circuit : Circuit) (port : Label) : Nat × Nat :=
   findLoop' port circuit HashMap.emptyWithCapacity 1
 
 def crt (m n a b : Nat) : Nat :=
-  let c := chinese_remainder_theorem ⟨(↑m : Int), (↑a : Int)⟩ ⟨(↑n : Int), (↑b : Int)⟩ |>.snd |>.toNat
+  let c :=
+    chinese_remainder_theorem ⟨(↑m : Int), (↑a : Int)⟩ ⟨(↑n : Int), (↑b : Int)⟩ |>.snd |>.toNat
   if c == (0 : Nat) then m.lcm n else c
 -- #eval crt 21 17 4 5
 -- #eval (277 - 4) / 21
@@ -278,7 +280,8 @@ def solve (a : Array Rule) : Nat :=
     let targets := c.circuit.toList.filter (fun (_, n) ↦ n.snd.contains lname) |>.map (·.fst)
     let subcircuits : List (Label × Circuit) := targets.map (fun l ↦ (l, subcircuit c l))
     let lengths : List (Nat × Nat) := subcircuits.map (fun (_, c) ↦ findLoop c lname)
-    lengths.tail.foldl (fun (m, a) (n, b) ↦
+    lengths.tail.foldl
+        (fun (m, a) (n, b) ↦
           if m.Coprime n then
             let tmp := crt m n a b
             let m' := (tmp - a) / m

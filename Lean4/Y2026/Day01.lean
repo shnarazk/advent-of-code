@@ -11,9 +11,7 @@ open Std
 abbrev Input := Array Nat
 
 def Input.new (v : Array Nat) : Input :=
-  v.iter.fold
-      (·.alter · (·.map (· + 1) <|> some 1))
-      (HashMap.emptyWithCapacity 100)
+  v.iter.fold (·.alter · (·.map (· + 1) <|> some 1)) (HashMap.emptyWithCapacity 100)
     |>.toArray.qsort (·.snd < ·.snd)
     |>.map (·.fst)
 
@@ -23,8 +21,8 @@ open WinnowParsers
 open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := Input.new <$> separated number eol
+where
+  parser : Parser Input := Input.new <$> separated number eol
 
 end parser
 

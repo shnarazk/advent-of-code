@@ -10,10 +10,11 @@ namespace Y2024.Day11
 open Std
 
 structure Input where
-  line: Array Nat
+  line : Array Nat
 deriving BEq, Hashable, Repr
 
-instance : ToString Input where toString s := s!"{s.line}"
+instance : ToString Input where
+  toString s := s!"{s.line}"
 
 def digits (n : Nat) : List Nat :=
   if n == 0 then
@@ -55,24 +56,22 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := Input.mk <$> separated number (pchar ' ')
+where
+  parser : Parser Input := Input.mk <$> separated number (pchar ' ')
 
 end parser
 
 namespace Part1
 
-partial
-def count_stones (max_depth depth n : Nat) : Nat :=
+partial def count_stones (max_depth depth n : Nat) : Nat :=
   if max_depth == depth then
     1
+  else if n == 0 then
+    count_stones max_depth (depth + 1) 1
   else
-    if n == 0 then
-      count_stones max_depth (depth + 1) 1
-    else
-      match dividable n with
-      | some (a, b) => CiCL.Ψ (· + ·) (count_stones max_depth (depth + 1) ·) a b
-      | _ => count_stones max_depth (depth + 1) (2024 * n)
+    match dividable n with
+    | some (a, b) => CiCL.Ψ (· + ·) (count_stones max_depth (depth + 1) ·) a b
+    | _ => count_stones max_depth (depth + 1) (2024 * n)
 
 def solve (input : Input) : Nat := input.line.iter.map (fun n ↦ count_stones 25 0 n) |>.sum
 
@@ -82,8 +81,7 @@ namespace Part2
 
 abbrev Memo := HashMap (Nat × Nat) Nat
 
-partial
-def count_stones (memo : Memo) (max_depth depth n : Nat) : Memo × Nat := Id.run do
+partial def count_stones (memo : Memo) (max_depth depth n : Nat) : Memo × Nat := Id.run do
   if let some c := memo.get? (depth, n) then
     return (memo, c)
   if max_depth == depth then

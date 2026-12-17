@@ -16,7 +16,8 @@ structure Input where
   length : Nat
 deriving BEq, Hashable, Repr
 
-instance : ToString Input where toString s := s!"{s.seed} {s.start} {s.length}"
+instance : ToString Input where
+  toString s := s!"{s.seed} {s.start} {s.length}"
 
 def Input.password (self : Input) : String := Id.run do
   let seed_len := self.seed.length
@@ -36,7 +37,7 @@ def Input.password (self : Input) : String := Id.run do
       let offset := p - segment_starts[index - 1]! - seed_len
       p := index * 2 - 2 - offset
     ret := ret.push seed_char[p]!
-   s!"\"{String.ofList ret.toList}\""
+  s!"\"{String.ofList ret.toList}\""
 
 namespace parser
 
@@ -44,12 +45,12 @@ open WinnowParsers
 open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := do
-      let seed ← pstring "Seed: " *> alphabets
-      let start ← pstring "\nPassword start: " *> number
-      let length ← pstring "\nPassword length: " *> number
-      return Input.mk seed start length
+where
+  parser : Parser Input := do
+    let seed ← pstring "Seed: " *> alphabets
+    let start ← pstring "\nPassword start: " *> number
+    let length ← pstring "\nPassword length: " *> number
+    return Input.mk seed start length
 
 end parser
 

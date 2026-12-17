@@ -40,7 +40,8 @@ def parse_do : Parser Inst := pstring "do()" *> return Inst.Do
 def parse_dont : Parser Inst := pstring "don't()" *> return Inst.Dont
 -- #eval AoCParser.parse parse_dont "don't()do"
 
-def parse_inst : Parser Inst := orElse (attempt parse_mul) (fun _ ↦ orElse parse_do (fun _ ↦ parse_dont))
+def parse_inst : Parser Inst :=
+  orElse (attempt parse_mul) (fun _ ↦ orElse parse_do (fun _ ↦ parse_dont))
 -- #eval AoCParser.parse parse_inst "don't()"
 
 def parse_inst' (n : Nat) : Parser Inst := do
@@ -51,8 +52,8 @@ def parse_inst' (n : Nat) : Parser Inst := do
 -- #eval AoCParser.parse (parse_inst' 100) "xdon't(]mul(1,2]mul(0,3)y"
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser (Array Inst) := repeated (parse_inst' 100) <* (notFollowedBy (parse_inst' 100))
+where
+  parser : Parser (Array Inst) := repeated (parse_inst' 100) <* (notFollowedBy (parse_inst' 100))
 -- #eval AoCParser.parse (many (pstring "ab")) "ababab "
 -- #eval AoCParser.parse (many parse_inst') "xxdo()xdo()y"
 -- #eval parse "xxmul(1,2)   don't()mul(20,1)x"
@@ -63,7 +64,10 @@ end parser
 namespace Part1
 
 def solve (input : Input) : Nat :=
-  input.map (fun i ↦ match i with | Inst.Mul (a, b) => a * b | _ => 0)
+  input.map (fun i ↦
+      match i with
+      | Inst.Mul (a, b) => a * b
+      | _ => 0)
     |> sum
 
 end Part1
@@ -72,7 +76,8 @@ namespace Part2
 
 def solve (input : Input) : Nat :=
   input.foldl
-      (fun acc i ↦ match i, acc.1 with
+      (fun acc i ↦
+        match i, acc.1 with
         | Inst.Do, _ => (true, acc.2)
         | Inst.Dont, _ => (false, acc.2)
         | Inst.Mul _, false => acc

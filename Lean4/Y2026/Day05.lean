@@ -21,29 +21,26 @@ deriving BEq, Hashable, Repr
 
 def Op.exec (op : Op) (reg : Nat) := Id.run do
   match op with
-    | A n => return s!"{reg}{n}".toNat!
-    | M n => return reg * n
-    | D n => return reg / n
-    | T f t =>
-      let rep := s!"{reg}"
-      let f := s!"{f}".chars.toArray[0]!
-      let t := s!"{t}".chars.toArray[0]!
-      let r := rep.chars
-        |>.map (fun c ↦ if c == f then t else c)
-        |>.joinString
-        |>.toNat!
-      return r
-    | Oct =>
-      let mut n := reg
-      let mut res := 0
-      let mut d := 1
-      while n > 0 do
-        let n' := n % 8
-        res := res + n' * d
-        d := d * 10
-        n := n / 8
-      return res
-    | Bksp => return reg / 10
+  | A n => return s!"{reg}{n}".toNat!
+  | M n => return reg * n
+  | D n => return reg / n
+  | T f t =>
+    let rep := s!"{reg}"
+    let f := s!"{f}".chars.toArray[0]!
+    let t := s!"{t}".chars.toArray[0]!
+    let r := rep.chars |>.map (fun c ↦ if c == f then t else c) |>.joinString |>.toNat!
+    return r
+  | Oct =>
+    let mut n := reg
+    let mut res := 0
+    let mut d := 1
+    while n > 0 do
+      let n' := n % 8
+      res := res + n' * d
+      d := d * 10
+      n := n / 8
+    return res
+  | Bksp => return reg / 10
 
 abbrev Input := Array Op
 
@@ -66,12 +63,8 @@ def parse_t : Parser Op := do
 def parse_oct : Parser Op := (fun _ ↦ Op.Oct) <$> pstring "[oct]"
 def parse_bksp : Parser Op := (fun _ ↦ Op.Bksp) <$> pstring "[bksp]"
 def parse_op : Parser Op := do
-  (attempt parse_a)
-    <|> (attempt parse_m)
-    <|> (attempt parse_d)
-    <|> (attempt parse_t)
-    <|> (attempt parse_oct)
-    <|> parse_bksp
+  (attempt parse_a) <|> (attempt parse_m) <|> (attempt parse_d) <|> (attempt parse_t)
+    <|> (attempt parse_oct) <|> parse_bksp
 
 #guard AoCParser.parse parse_op "[3->5]" == some (Op.T 3 5)
 
@@ -81,8 +74,7 @@ end parser
 
 namespace Part1
 
-def expand (ops : Array Op) (level init : Nat) (set : HashSet Nat)
-    : HashSet Nat := Id.run do
+def expand (ops : Array Op) (level init : Nat) (set : HashSet Nat) : HashSet Nat := Id.run do
   if level >= 3 then return set
   let mut set := set
   for op in ops do
@@ -100,8 +92,7 @@ end Part1
 
 namespace Part2
 
-partial def expand (ops : Array Op) (init : Nat) (set : HashSet Nat)
-    : HashSet Nat := Id.run do
+partial def expand (ops : Array Op) (init : Nat) (set : HashSet Nat) : HashSet Nat := Id.run do
   let mut set := set
   for op in ops do
     let val := op.exec init

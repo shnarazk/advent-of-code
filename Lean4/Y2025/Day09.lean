@@ -40,11 +40,12 @@ def solve₁ (line : Array Idx₂) : Nat :=
     |>.fold max 0
 
 /--
-  Use the following code for grid catrgorization
-  - 0 : uncovered
-  - 1 : corner
-  - 2 : filled
-  - 3 : unvisited -/
+Use the following code for grid catrgorization
+- 0 : uncovered
+- 1 : corner
+- 2 : filled
+- 3 : unvisited
+-/
 def solve₂ (line : Array Idx₂) : Nat := Id.run do
   let ys := line.iter |>.map (·.fst) |>.toList |> HashSet.ofList |>.toArray |>.push 0 |>.qsort
   let encodeY := ys.iter.enumerate.map (fun (i, d) ↦ (d, i)) |>.toList |> HashMap.ofList
@@ -66,22 +67,25 @@ def solve₂ (line : Array Idx₂) : Nat := Id.run do
   for (y, xs) in sliceY.iter do
     grid := grid.set (encodeY.get! y, encodeX.get! xs[0]!) 1
     grid := grid.set (encodeY.get! y, encodeX.get! xs[1]!) 1
-    for x in (encodeX.get! xs[0]! + 1) ... (encodeX.get! xs[1]!) do
+    for x in (encodeX.get! xs[0]! + 1)...(encodeX.get! xs[1]!) do
       grid := grid.set (encodeY.get! y, x) 2
   for (x, ys) in sliceX.iter do
-    for y in (encodeY.get! ys[0]! + 1) ... (encodeY.get! ys[1]!) do
+    for y in (encodeY.get! ys[0]! + 1)...(encodeY.get! ys[1]!) do
       grid := grid.set (y, encodeX.get! x) 2
   -- categorize the unvisited cells
   let mut toVisit : Array Idx₂ := #[(default : Idx₂)]
   while !toVisit.isEmpty do
     let mut next : HashSet Idx₂ := HashSet.emptyWithCapacity 100
     for pos in toVisit.iter do
-      let some state := grid[pos]? | continue
+      let some state := grid[pos]?
+        | continue
       if state != 3 then continue
       grid := grid.set pos 0
       for diff in Dir.eightNeighbors.iter do
-        let some q := (↑ (pos + diff) : Option Idx₂) | continue
-        let some state := grid[q]? | continue
+        let some q := (↑(pos + diff) : Option Idx₂)
+          | continue
+        let some state := grid[q]?
+          | continue
         if state == 3 then next := next.insert q
     toVisit := next.toArray
   -- re-mark all unvisited as uncoverd
@@ -92,16 +96,16 @@ def solve₂ (line : Array Idx₂) : Nat := Id.run do
     for x' in 1...gridSize do
       if grid[(y', x')]? != some 1 then continue
       let mut min_x := 1
-      for y in y' ... gridSize do
-        for x_rev in min_x ...= x' do
+      for y in y'...gridSize do
+        for x_rev in min_x...=x' do
           let x := x' + min_x - x_rev
-          if grid[(y, x)]? == some 0 then min_x := x + 1 ; break
+          if grid[(y, x)]? == some 0 then min_x := x + 1; break
           if grid[(y, x)]? == some 1 then
             area := max area <| (dist₁ ys[y']! ys[y]!) * (dist₁ xs[x']! xs[x]!)
       let mut max_x := gridSize
-      for y in y' ... gridSize do
-        for x in x' ... max_x do
-          if grid[(y, x)]? == some 0 then max_x := x ; break
+      for y in y'...gridSize do
+        for x in x'...max_x do
+          if grid[(y, x)]? == some 0 then max_x := x; break
           if grid[(y, x)]? == some 1 then
             area := max area <| (dist₁ ys[y']! ys[y]!) * (dist₁ xs[x']! xs[x]!)
       continue

@@ -21,14 +21,15 @@ open WinnowParsers
 open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
-def parse_line : Parser (Array Nat) := do
-  separated number (pchar '-' <|> pchar ',')
+def parse_line : Parser (Array Nat) := do separated number (pchar '-' <|> pchar ',')
 
-#guard (AoCParser.parse parse_line "1-2,3") == some #[1,2,3]
+#guard (AoCParser.parse parse_line "1-2,3") == some #[1, 2, 3]
 
 def parse : String → Option Input := AoCParser.parse (separated parse_line eol)
 
-#guard parse "1-2,3\n6-9,8" == some #[#[1,2,3],#[6,9,8]]
+#guard parse "1-2,3\
+    \n6-9,8"
+  == some #[#[1, 2, 3], #[6, 9, 8]]
 
 end parser
 

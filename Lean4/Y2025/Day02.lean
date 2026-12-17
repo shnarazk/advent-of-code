@@ -8,8 +8,7 @@ namespace UInt64
 
 /-- return the number of digits minus one: `0.iLog10 = 0` -/
 @[inline]
-partial
-def iLog10 (a : UInt64) : Int := if a < 10 then 0 else 1 + iLog10 (a / 10)
+partial def iLog10 (a : UInt64) : Int := if a < 10 then 0 else 1 + iLog10 (a / 10)
 
 #guard (12809 : UInt64).iLog10 == 4
 
@@ -41,7 +40,8 @@ structure Input where
   line : Array (UInt64 × UInt64)
 deriving BEq, Hashable, Repr
 
-instance : ToString Input where toString s := s!"{s.line}"
+instance : ToString Input where
+  toString s := s!"{s.line}"
 
 /-- return the number of the satifying numbers in `[s, e]`. `r` is radix. -/
 def calcOnRange (s' e' : UInt64) (r : Nat := 2) : Nat := Id.run do
@@ -60,20 +60,19 @@ def calcOnRange (s' e' : UInt64) (r : Nat := 2) : Nat := Id.run do
   let mut total := 0
   let ss := s.pick len.toNat 0
   let ee := e.pick len.toNat 0
-  for d in (ss + 1) ... ee do
+  for d in (ss + 1)...ee do
     total := total + d.repeatBy r
-  if ss == ee
-  then
-    if (1 ... r).iter.all (fun i ↦ ss ≥ s.pick len.toNat i && ss ≤ e.pick len.toNat i) then
-     total := total + ss.repeatBy r
+  if ss == ee then
+    if (1...r).iter.all (fun i ↦ ss ≥ s.pick len.toNat i && ss ≤ e.pick len.toNat i) then
+      total := total + ss.repeatBy r
   else
-    if (1 ... r).iter.all (fun i ↦ ss ≥ s.pick len.toNat i) then
-     total := total + ss.repeatBy r
-    if (1 ... r).iter.all (fun i ↦ ee ≤ e.pick len.toNat i) then
-     total := total + ee.repeatBy r
+    if (1...r).iter.all (fun i ↦ ss ≥ s.pick len.toNat i) then
+      total := total + ss.repeatBy r
+    if (1...r).iter.all (fun i ↦ ee ≤ e.pick len.toNat i) then
+      total := total + ee.repeatBy r
   total.toNat
 
- namespace parser
+namespace parser
 
 open WinnowParsers
 open Std.Internal.Parsec
@@ -83,8 +82,8 @@ def parse_range := do
   (fun (a : Nat) _ (b : Nat) ↦ (a.toUInt64, b.toUInt64)) <$> number <*> pchar '-' <*> number
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := Input.mk <$> separated parse_range (pchar ',')
+where
+  parser : Parser Input := Input.mk <$> separated parse_range (pchar ',')
 
 end parser
 
@@ -103,12 +102,13 @@ def calcOnRange1 (range : UInt64 × UInt64) (total' : HashSet UInt64) : HashSet 
   let s_len := range.1.iLog10.toNat + 1
   let ss := range.1.pick 1 0
   let ee := range.2 / (10 ^ (s_len - 1))
-  for d in ss ...= ee do
+  for d in ss...=ee do
     let x := (d.pick 1 0).repeatBy (s_len + d.iLog10.toNat)
     if x ≥ 10 && range.1 ≤ x && x ≤ range.2 then total := total.insert x
   total
 
-def calcOnRangeN (range : UInt64 × UInt64) (len : Nat) (total' : HashSet UInt64) : HashSet UInt64 := Id.run do
+def calcOnRangeN (range : UInt64 × UInt64) (len : Nat) (total' : HashSet UInt64)
+    : HashSet UInt64 := Id.run do
   let mut e := range.2
   let e_len := e.iLog10.toNat + 1
   if e_len / len < 2 then return total'
@@ -119,7 +119,7 @@ def calcOnRangeN (range : UInt64 × UInt64) (len : Nat) (total' : HashSet UInt64
     s_len := (s_len / len + 1) * len
     s := 10 ^ (s_len - 1)
   let mut total := total'
-  for d in (s.pick len 0) ...= (e.pick len 0) do
+  for d in (s.pick len 0)...=(e.pick len 0) do
     let x := d.repeatBy (s_len / len)
     if s ≤ x && x ≤ e then total := total.insert x
   total
@@ -127,7 +127,8 @@ def calcOnRangeN (range : UInt64 × UInt64) (len : Nat) (total' : HashSet UInt64
 def calcOnRanges (range : UInt64 × UInt64) : Nat := Id.run do
   let mut total : HashSet UInt64 := HashSet.emptyWithCapacity 2
   total := calcOnRange1 range total
-  for len in (2 : Nat)...= 8 do total := calcOnRangeN range len total
+  for len in (2 : Nat)...=8 do
+    total := calcOnRangeN range len total
   total.fold (· + ·) 0 |>.toNat
 
 def solve (input : Input) : Nat := input.line.map calcOnRanges |> sum

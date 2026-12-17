@@ -15,7 +15,8 @@ structure Input where
   dists : Array (Nat × (Nat × Nat))
 deriving BEq
 
-instance : ToString Input where toString s := s!"{s.boxes}"
+instance : ToString Input where
+  toString s := s!"{s.boxes}"
 
 namespace parser
 
@@ -33,17 +34,17 @@ def parse_dim3 := do
   pure <| Vec₃.mk z y x
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := do
-      let boxes ← separated parse_dim3 eol
-      let mut dists : Array (Nat × (Nat × Nat)) := #[]
-      for i in 0 ... boxes.size do
-        let bi := boxes[i]!
-        for j in (i+1) ... boxes.size do
-          let d := bi - boxes[j]!
-          dists := dists.push (d.x.natAbs ^ 2 + d.y.natAbs ^ 2 + d.z.natAbs ^ 2, i, j)
-      dists := dists.qsort (·.fst < ·.fst)
-      pure <| Input.mk boxes dists
+where
+  parser : Parser Input := do
+    let boxes ← separated parse_dim3 eol
+    let mut dists : Array (Nat × (Nat × Nat)) := #[]
+    for i in 0...boxes.size do
+      let bi := boxes[i]!
+      for j in (i + 1)...boxes.size do
+        let d := bi - boxes[j]!
+        dists := dists.push (d.x.natAbs ^ 2 + d.y.natAbs ^ 2 + d.z.natAbs ^ 2, i, j)
+    dists := dists.qsort (·.fst < ·.fst)
+    pure <| Input.mk boxes dists
 
 end parser
 
@@ -52,10 +53,12 @@ namespace Part1
 def solve (input : Input) : Nat := Id.run do
   let num_boxes := input.boxes.size
   let mut group : Batteries.UnionFind := Batteries.UnionFind.mkEmpty num_boxes
-  while group.size < num_boxes do group := group.push
-  for (_, (i, j)) in input.dists.take 1000 do group := group.union! i j
+  while group.size < num_boxes do
+    group := group.push
+  for (_, (i, j)) in input.dists.take 1000 do
+    group := group.union! i j
   let mut groupSizes : HashMap Nat Nat := HashMap.emptyWithCapacity (num_boxes / 4)
-  for i in 0 ... num_boxes do
+  for i in 0...num_boxes do
     groupSizes := groupSizes.alter (group.root! i) (fun o ↦ o.mapOr (· + 1) 1 |> some)
   let v : Array Nat := groupSizes.values.toArray.qsort (· > ·) |>.take 3
   return v.foldl (· * ·) 1
@@ -67,7 +70,8 @@ namespace Part2
 def solve (input : Input) : Nat := Id.run do
   let num_boxes := input.boxes.size
   let mut group : Batteries.UnionFind := Batteries.UnionFind.mkEmpty num_boxes
-  while group.size < num_boxes do group := group.push
+  while group.size < num_boxes do
+    group := group.push
   for (_, (i, j)) in input.dists.iter do
     group := group.union! i j
     let root := group.root! 0

@@ -12,7 +12,8 @@ abbrev Vec := Array Int
 
 -- for debug
 instance : Std.ToFormat Ordering where
-  format o := match o with
+  format o :=
+    match o with
     | .lt => "lt"
     | .eq => "eq"
     | .gt => "gt"
@@ -23,7 +24,8 @@ structure Input where
   line : Array (Array Bool × Array (Array Nat) × Array Nat)
 deriving BEq, Hashable, Repr
 
-instance : ToString Input where toString s := s!"{s.line}"
+instance : ToString Input where
+  toString s := s!"{s.line}"
 
 namespace parser
 
@@ -55,11 +57,11 @@ def parse_line := do
   return (i, b, r)
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := do Input.mk <$> separated parse_line eol
+where
+  parser : Parser Input := do Input.mk <$> separated parse_line eol
 
 #guard parse "[.#] (1,0) (2,4) {4,3}"
-    == some { line := #[(#[false, true], #[#[1, 0], #[2, 4]], #[4, 3])]}
+  == some { line := #[(#[false, true], #[#[1, 0], #[2, 4]], #[4, 3])] }
 
 end parser
 
@@ -76,17 +78,18 @@ def toIndicatorStatus (buttons : Array (Array Nat)) (state : Array Bool) (len : 
         if b then buttons[n]!.iter.fold (fun acc i ↦ acc.modify i (!·)) acc else acc)
       (Array.replicate len false)
 
-#guard toIndicatorStatus #[#[1], #[0,2]] #[false, true] 3 == #[true, false, true]
-#guard toIndicatorStatus #[#[1], #[1,2]] #[true, true] 3 == #[false, false, true]
+#guard toIndicatorStatus #[#[1], #[0, 2]] #[false, true] 3 == #[true, false, true]
+#guard toIndicatorStatus #[#[1], #[1, 2]] #[true, true] 3 == #[false, false, true]
 
 def solve' (setting : Array Bool × Array (Array Nat) × Array Nat) : Nat := Id.run do
-  let (indicator, buttons,_ ) := setting
+  let (indicator, buttons, _) := setting
   let len := indicator.size
   let mut toVisit : Array (Array Bool) := #[Array.replicate buttons.size false]
   while !toVisit.isEmpty do
     let mut next : HashSet (Array Bool) := HashSet.emptyWithCapacity 1
     for state in toVisit.iter do
-      if toIndicatorStatus buttons state len == indicator then return (state.iter.filter (·) |>.length)
+      if toIndicatorStatus buttons state len == indicator then
+        return (state.iter.filter (·) |>.length)
       for (i, b) in state.iter.enumerate do
         if b then continue
         let s := state.set! i true
@@ -101,12 +104,12 @@ end Part1
 namespace Part2
 
 instance : HAdd Vec Vec Vec where
-  hAdd a b := (0 ... min a.size b.size).iter.map (fun i ↦ a[i]! + b[i]!) |>.toArray
+  hAdd a b := (0...min a.size b.size).iter.map (fun i ↦ a[i]! + b[i]!) |>.toArray
 
 #guard #[(1 : Int), 1, 3] + #[(3 : Int), 2, 5] == #[4, 3, 8]
 
 instance : HSub Vec Vec Vec where
-  hSub a b := (0 ... min a.size b.size).iter.map (fun i ↦ a[i]! - b[i]!) |>.toArray
+  hSub a b := (0...min a.size b.size).iter.map (fun i ↦ a[i]! - b[i]!) |>.toArray
 
 #guard #[(1 : Int), 1, 3] - #[(3 : Int), 2, 5] == #[-2, -1, -2]
 
@@ -117,8 +120,7 @@ instance : HMul Vec Int Vec where
 
 /-- dot product of vectors -/
 @[inline]
-def dot (a b : Vec) : Int :=
-  a.iter |>.zip b.iter |>.map (fun (a, b) ↦ a * b) |>.fold (· + ·) 0
+def dot (a b : Vec) : Int := a.iter |>.zip b.iter |>.map (fun (a, b) ↦ a * b) |>.fold (· + ·) 0
 
 #guard dot #[(1 : Int), 1, 3] #[(3 : Int), 2, 5] == 20
 
@@ -136,19 +138,21 @@ def sweepOut (a b : Vec × Int) : Vec × Int :=
 
 #guard sweepOut (#[1, 1], 3) (#[3, 2], 5) == (#[-1], 2)
 
-partial
-def resolve (m : List (Vec × Int)) : Vec :=
+partial def resolve (m : List (Vec × Int)) : Vec :=
   let v0 := m[0]!
   if m.length == 0 then
     #[]
   else if m.length == 1 then
     #[v0.snd / v0.fst[0]!]
   else
-    let (l1, l2) := m.iter.fold
-      (fun (contains, notContains) line ↦ if line.fst[0]! == 0
-          then (contains.concat line, notContains)
-          else (contains, notContains.concat line))
-      ([], [])
+    let (l1, l2) :=
+      m.iter.fold
+        (fun (contains, notContains) line ↦
+          if line.fst[0]! == 0 then
+            (contains.concat line, notContains)
+          else
+            (contains, notContains.concat line))
+        ([], [])
     if l1.isEmpty then
       let m' := m |>.iter |>.map (fun (v, n) ↦ (v.drop 1, n)) |>.toList
       let effs := resolve m'
@@ -166,9 +170,7 @@ def resolve (m : List (Vec × Int)) : Vec :=
 instance : HMul (Array Vec) Vec Vec where
   hMul buttons count :=
     count.iter.enumerate
-    |>.fold
-      (fun acc (i, n) ↦ acc + buttons[i]! * n)
-      (Array.replicate buttons[0]!.size 0)
+      |>.fold (fun acc (i, n) ↦ acc + buttons[i]! * n) (Array.replicate buttons[0]!.size 0)
 
 def upperLimits₁ (buttons : Array (Array Nat)) (goal : Array Nat) : Array Nat :=
   buttons.map (·.iter.map (goal[·]!) |>.fold min (goal.max?.getD 0) |> (· + 1))
@@ -192,7 +194,8 @@ def lowerLimits (buttons : Array (Array Nat)) (goal : Array Nat) : Array Nat := 
 
 #guard lowerLimits #[#[0, 1], #[2]] #[4, 2, 6] == #[2, 6]
 
-/-- orderの下で各buttonによって値が確定するlight
+/--
+orderの下で各buttonによって値が確定するlight
 - Rustの `final_affectors`をrename
 -/
 def fixLights (buttons : Array (Array Nat)) (order : Array Nat) (numLights : Nat)
@@ -203,17 +206,18 @@ def fixLights (buttons : Array (Array Nat)) (order : Array Nat) (numLights : Nat
       lastAffector := lastAffector.set! lightId buttonId
   Array.range buttons.size
     |>.map (fun buttonId ↦
-        lastAffector.zipIdx.iter.filter (·.fst == buttonId) |>.map Prod.snd |>.toArray)
+      lastAffector.zipIdx.iter.filter (·.fst == buttonId) |>.map Prod.snd |>.toArray)
 
 #guard fixLights #[#[0, 1], #[2], #[0, 2]] #[0, 1, 2] 3 == #[#[1], #[], #[0, 2]]
 
-/-- Return `Odering` compared with the `goal`
+/--
+Return `Odering` compared with the `goal`
 - Rustの `compare`をrename
 -/
 @[inline]
 def reachability (flips goal : Array Nat) : Ordering := Id.run do
   let mut ord := Ordering.eq
-  for i in 0 ... min flips.size goal.size do
+  for i in 0...min flips.size goal.size do
     match compare flips[i]! goal[i]! with
     | .gt => return .gt
     | .lt => ord := .lt
@@ -223,26 +227,25 @@ def reachability (flips goal : Array Nat) : Ordering := Id.run do
 #guard reachability #[3, 0, 4] #[3, 2, 1] = .gt
 #guard reachability #[3, 2, 4] #[3, 2, 4] = .eq
 
-def bestButtonOrder
-    (buttons : Array (Array Nat))
-    (affectors' : Array Vec) -- light → [button]
+def bestButtonOrder (buttons : Array (Array Nat)) (affectors' : Array Vec) -- light → [button]
     : Array Nat := Id.run do
   let numButtons := buttons.size
   let mut result : Array Nat := #[]
   let mut affectors := affectors'
-  for _ in 0 ... numButtons do
+  for _ in 0...numButtons do
     -- selected buttons get the largest weight; unaffected ones sit just below
     let mut buttonWeights : Array Nat :=
-      Array.ofFn (n := numButtons) (fun b ↦ if result.contains b.val then numButtons + 2 else numButtons + 1)
+      Array.ofFn (n := numButtons)
+        (fun b ↦ if result.contains b.val then numButtons + 2 else numButtons + 1)
     let mut bId := 0
     for affectingLights in buttons do
-      if !result.contains bId then
+      if ! result.contains bId then
         for lId in affectingLights do
           if affectors[lId]!.contains bId then
             buttonWeights := buttonWeights.modify bId (min · affectors[lId]!.size)
       bId := bId + 1
     let mut theButton := 0
-    for b in 1 ... numButtons do
+    for b in 1...numButtons do
       if buttonWeights[b]! < buttonWeights[theButton]! then
         theButton := b
     result := result.push theButton
@@ -251,14 +254,15 @@ def bestButtonOrder
 
 #guard bestButtonOrder #[#[1], #[0], #[0, 1]] #[#[1, 2], #[0, 2]] == #[0, 2, 1]
 
-/-- Lower bound on the number of further button presses needed to reach `goal` from `state`.
+/--
+Lower bound on the number of further button presses needed to reach `goal` from `state`.
 - Each press raises a light by at most one, so the largest remaining deficit is admissible.
 - Rustの`remaining_lower_bound`に対応
 -/
 @[inline]
 def remainingLowerBound (state goal : Array Nat) : Nat := Id.run do
   let mut bound := 0
-  for i in 0 ... min state.size goal.size do
+  for i in 0...min state.size goal.size do
     bound := max bound (goal[i]! - state[i]!)
   bound
 
@@ -288,13 +292,10 @@ structure Config where
   buttons : Array (Array Nat)
   goal : Array Nat
 
-/-- `lightFlips'` and `toggleSum` already include the buttons at levels `< level`, so each entry only adds its own button.
+/--
+`lightFlips'` and `toggleSum` already include the buttons at levels `< level`, so each entry only adds its own button.
 -/
-def solveRec
-    (level best' : Nat)
-    (lightFlips' : Array Nat)
-    (toggleSum : Nat)
-    (config : Config)
+def solveRec (level best' : Nat) (lightFlips' : Array Nat) (toggleSum : Nat) (config : Config)
     : Nat := Id.run do
   if level ≥ config.buttons.size then return best'
   let orderToIndex := config.orderToIndex
@@ -306,10 +307,10 @@ def solveRec
   let mut best := best'
   let mut lightFlips := lightFlips'
   for lightId in buttons[index]! do
-      lightFlips := lightFlips.modify lightId (· + availabeBands[index]!.snd)
+    lightFlips := lightFlips.modify lightId (· + availabeBands[index]!.snd)
   -- next_value
   let band := availabeBands[index]!.snd - availabeBands[index]!.fst
-  for numToggles' in 0 ... band do
+  for numToggles' in 0...band do
     let numToggles := availabeBands[index]!.snd - 1 - numToggles'
     for lightId in buttons[index]! do
       lightFlips := lightFlips.modify lightId (· - 1)
@@ -319,10 +320,9 @@ def solveRec
     | .ok => pure ()
     let ans := toggleSum + numToggles
     if ans + remainingLowerBound lightFlips goal ≥ best then continue
-    match /- (fun a ↦ dbg f!"{level}/{index}{buttonToggles}: {lightFlips} {a}" a) <| -/ reachability lightFlips goal with
-    | .lt =>
-      best := solveRec (level + 1) best lightFlips ans config
-        |> (min · best)
+    match /- (fun a ↦ dbg f!"{level}/{index}{buttonToggles}: {lightFlips} {a}" a) <| -/ reachability
+      lightFlips goal with
+    | .lt => best := solveRec (level + 1) best lightFlips ans config |> (min · best)
     | .eq => if ans < best then best := dbg s!"improved {ans}" ans
     | .gt => continue
   best
@@ -337,22 +337,11 @@ def solve' (buttons : Array (Array Nat)) (goal : Array Nat) : Nat := Id.run do
   let availableBands := Array.zip (lowerLimits buttons goal) (upperLimits₁ buttons goal)
   let orderToIndex := bestButtonOrder buttons affectors
   let finalAffector := fixLights buttons orderToIndex numLights
-  solveRec
-    0
-    1_000_000_000
-    (Array.replicate numLights 0)
-    0
-    (Config.mk
-      (dbg s!"orderToIndex: {orderToIndex}" orderToIndex)
-      finalAffector
-      availableBands
-      buttons
-      (dbg s!"goal: {goal}" goal))
+  solveRec 0 1_000_000_000 (Array.replicate numLights 0) 0
+    (Config.mk (dbg s!"orderToIndex: {orderToIndex}" orderToIndex) finalAffector availableBands
+      buttons (dbg s!"goal: {goal}" goal))
 
-def solve (input : Input) : Nat :=
-  input.line.iter
-    |>.map (fun (_, b, r) ↦ solve' b r)
-    |>.sum
+def solve (input : Input) : Nat := input.line.iter |>.map (fun (_, b, r) ↦ solve' b r) |>.sum
 
 end Part2
 

@@ -22,7 +22,8 @@ structure Input where
   data : String
 deriving BEq, Hashable, Repr
 
-instance : ToString Input where toString s := s!"{s.problems} {s.ops} {s.data.length}"
+instance : ToString Input where
+  toString s := s!"{s.problems} {s.ops} {s.data.length}"
 
 namespace parser
 
@@ -30,17 +31,18 @@ open WinnowParsers
 open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
-def parse_values : Parser (Array Nat) := whitespaces? *> separated number whitespaces <* whitespaces?
+def parse_values : Parser (Array Nat) :=
+  whitespaces? *> separated number whitespaces <* whitespaces?
 def parse_part1 : Parser (Array (Array Nat)) := separated parse_values eol
 def parse_op : Parser Op := do pchar '+' *> pure Op.add <|> pchar '*' *> pure Op.mul
 def parse_ops : Parser (Array Op) := whitespaces? *> separated parse_op whitespaces
 
 def parse (str : String) : Option Input := AoCParser.parse parser str
-  where
-    parser : Parser Input := do
-      let problems ← parse_part1 <* eol
-      let ops ← parse_ops
-      pure <| Input.mk problems ops str
+where
+  parser : Parser Input := do
+    let problems ← parse_part1 <* eol
+    let ops ← parse_ops
+    pure <| Input.mk problems ops str
 
 end parser
 
@@ -48,7 +50,8 @@ namespace Part1
 
 def solve (input : Input) : Nat :=
   input.ops.iter.enumerate
-    |>.map (fun (i, op) => match op with
+    |>.map (fun (i, op) =>
+      match op with
       | .add => input.problems.map (·[i]!) |>.sum
       | .mul => input.problems.map (·[i]!) |>.foldl (· * ·) 1)
     |>.sum
@@ -64,16 +67,17 @@ def solve (input : Input) : Nat := Id.run do
   let num_lines := slices.length
   let lines := slices |>.map (fun s ↦ s.chars.toArray) |>.take (num_lines - 1) |>.toArray
   let lastLine := slices |>.toList |>.getLast! |>.toString
-  let columnStarts := lastLine.chars
-    |>.enumerate
-    |>.filterMap (fun (i, c) ↦ (c != ' ').map (fun _ ↦ i))
-    |>.toList
-    |>.concat (lastLine.length + 1)
+  let columnStarts :=
+    lastLine.chars
+      |>.enumerate
+      |>.filterMap (fun (i, c) ↦ (c != ' ').map (fun _ ↦ i))
+      |>.toList
+      |>.concat (lastLine.length + 1)
   let mut total := 0
   for range in columnStarts.windows2.iter do
     let mul? := (· == '*') <| String.Pos.Raw.get! lastLine ⟨range.fst⟩
     let mut c := mul?.toNat
-    for i in range.fst ... (range.snd - 1) do
+    for i in range.fst...(range.snd - 1) do
       let mut ith_num := 0
       for line in lines do
         let ch : Char := line[i]!

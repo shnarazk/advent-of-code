@@ -11,14 +11,19 @@ namespace Y2023.Day18
 open CiCL
 open Dim2
 
-inductive Direction where | U | D | R | L deriving BEq
+inductive Direction where
+  | U
+  | D
+  | R
+  | L
+deriving BEq
 
 instance : ToString Direction where
   toString
-  | .U => "↑"
-  | .D => "↓"
-  | .R => "→"
-  | .L => "←"
+    | .U => "↑"
+    | .D => "↓"
+    | .R => "→"
+    | .L => "←"
 
 structure Input where
   dir : Direction
@@ -26,15 +31,16 @@ structure Input where
   colorCode : Direction × Nat
 deriving BEq
 
-instance : ToString Input where toString s := s!"{s.colorCode}"
+instance : ToString Input where
+  toString s := s!"{s.colorCode}"
 
 def find_inner_point (r : Rect Nat) : Nat × Nat :=
   let height := r.height
   let width := r.width
-  let cands := List.range height
+  let cands :=
+    List.range height
       |>.filterMap (fun y ↦
-        let b := List.range width
-            |>.filter (fun x ↦ r[(y, x)]? == some 1)
+        let b := List.range width |>.filter (fun x ↦ r[(y, x)]? == some 1)
         if h : b.length = 2 then
           have H1 : 1 < b.length := by simp [h]
           have H0 : 0 < b.length := by simp [h]
@@ -43,8 +49,7 @@ def find_inner_point (r : Rect Nat) : Nat × Nat :=
           none)
   cands[0]!
 
-partial
-def fill (r : Rect Nat) (to_visit : List (Nat × Nat)) : Rect Nat :=
+partial def fill (r : Rect Nat) (to_visit : List (Nat × Nat)) : Rect Nat :=
   match to_visit with
   | [] => r
   | pos :: to_visit' =>
@@ -57,11 +62,10 @@ def fill (r : Rect Nat) (to_visit : List (Nat × Nat)) : Rect Nat :=
       let to_d := (pos.fst < h : Bool).map (K (pos.fst + 1, pos.snd))
       let to_l := (0 < pos.snd : Bool).map (K (pos.fst, pos.snd - 1))
       let to_r := (pos.snd < w : Bool).map (K (pos.fst, pos.snd + 1))
-      let nexts := [to_u, to_d, to_l, to_r].filterMap I
-        |>.filter (fun p ↦ r'[(p.fst, p.snd)]? = some 0)
+      let nexts :=
+        [to_u, to_d, to_l, to_r].filterMap I |>.filter (fun p ↦ r'[(p.fst, p.snd)]? = some 0)
       fill r' (nexts ++ to_visit')
-    | _ =>
-      fill r to_visit'
+    | _ => fill r to_visit'
 
 namespace parser
 
@@ -71,33 +75,33 @@ open Std.Internal.Parsec.String
 
 def decode_hex (str : Array Char) : Direction × Nat :=
   let (hex, dir) := str.toList.splitAt 5
-  (match dir.head? with
-      | some '0' => Direction.R
-      | some '1' => Direction.D
-      | some '2' => Direction.L
-      | some '3' => Direction.U
-      | _ => dbg "Parse error" Direction.U,
-    hex.map
-        (fun c ↦ ("0123456789abcdef".toList.iter.enumerate.find? (Prod.snd · == c)).mapOr (·.fst) 0)
-      |>.foldl (fun (acc v : Nat) ↦ acc * 16 + v) 0)
+  (
+    match dir.head? with
+    | some '0' => Direction.R
+    | some '1' => Direction.D
+    | some '2' => Direction.L
+    | some '3' => Direction.U
+    | _ => dbg "Parse error" Direction.U,
+    hex.map (fun c ↦
+        ("0123456789abcdef".toList.iter.enumerate.find? (Prod.snd · == c)).mapOr (·.fst) 0)
+      |>.foldl (fun (acc v : Nat) ↦ acc * 16 + v) 0
+  )
 
 -- #eval (decode_hex "70c710".toList.toArray, (Direction.R, 461937))
 
 def line := do
-  let dist ← (
-          (pchar 'U' *> return Direction.U)
-      <|> (pchar 'D' *> return Direction.D)
-      <|> (pchar 'L' *> return Direction.L)
-      <|> (pchar 'R' *> return Direction.R))
-    <* whitespaces
+  let dist ←
+    ((pchar 'U' *> return Direction.U) <|> (pchar 'D' *> return Direction.D)
+        <|> (pchar 'L' *> return Direction.L) <|> (pchar 'R' *> return Direction.R))
+      <* whitespaces
   let num ← number <* pstring " (#"
   let hexs ← many1 (satisfy (fun c ↦ ('0' ≤ c && c ≤ '9') || ('a' ≤ c && c ≤ 'f')))
   let _ ← pchar ')'
   return Input.mk dist num (decode_hex hexs)
 
 def parse : String → Option (Array Input) := AoCParser.parse parser
-  where
-    parser : Parser (Array Input) := separated line eol
+where
+  parser : Parser (Array Input) := separated line eol
 
 end parser
 
@@ -109,26 +113,27 @@ def solve (l : Array Input) : Nat :=
   -- shift axis to escape negative index
   let heightₚ := l.filter (·.dir == .D) |>.map (·.length) |>.sum
   let heightₘ := l.filter (·.dir == .U) |>.map (·.length) |>.sum
-  let widthₚ  := l.filter (·.dir == .R) |>.map (·.length) |>.sum
-  let widthₘ  := l.filter (·.dir == .L) |>.map (·.length) |>.sum
-  let height := heightₚ + heightₘ |>(· + 1)
+  let widthₚ := l.filter (·.dir == .R) |>.map (·.length) |>.sum
+  let widthₘ := l.filter (·.dir == .L) |>.map (·.length) |>.sum
+  let height := heightₚ + heightₘ |> (· + 1)
   let offset_h := height / 4
-  let width := widthₚ + widthₘ |>(· + 1)
+  let width := widthₚ + widthₘ |> (· + 1)
   let offset_w := width / 4
-  let r := l.foldl
-      (fun (pos, r) input ↦
-        (List.range input.length).foldl
-          (fun (pos, r) _ ↦
-          let p := match input.dir with
-            | .U => (pos.fst - 1, pos.snd)
-            | .R => (pos.fst, pos.snd + 1)
-            | .D => (pos.fst + 1, pos.snd)
-            | .L => (pos.fst, pos.snd - 1)
-          (p, r.set ((p.fst + offset_h), (p.snd + offset_w)) 1))
-          (pos, r)
-      )
-      ((offset_h, offset_w), Rect.ofDim2 (height + offset_h) (width + offset_w) 0)
-    |>.snd
+  let r :=
+    l.foldl
+        (fun (pos, r) input ↦
+          (List.range input.length).foldl
+            (fun (pos, r) _ ↦
+              let p :=
+                match input.dir with
+                | .U => (pos.fst - 1, pos.snd)
+                | .R => (pos.fst, pos.snd + 1)
+                | .D => (pos.fst + 1, pos.snd)
+                | .L => (pos.fst, pos.snd - 1)
+              (p, r.set ((p.fst + offset_h), (p.snd + offset_w)) 1))
+            (pos, r))
+        ((offset_h, offset_w), Rect.ofDim2 (height + offset_h) (width + offset_w) 0)
+      |>.snd
   let start := find_inner_point r
   let r' := fill r [start]
   r'.vector.filter (· == 1) |>.size
@@ -149,49 +154,52 @@ Convert a world to a uniform compact one.
 return area matrix, index to y position in the original world, and index to x
 -/
 def transform (w₁ : Array Input) : Rect Nat × Array Int × Array Int :=
-  let path : Array (Int × Int) := w₁.foldl
-      (fun (l, now) i ↦
-        let next := match i.dir with
-        | Direction.D => ((now.fst : Int) + (i.length : Int), now.snd)
-        | Direction.U => ((now.fst : Int) - (i.length : Int), now.snd)
-        | Direction.R => (now.fst, (now.snd : Int) + (i.length : Int))
-        | Direction.L => (now.fst, (now.snd : Int) - (i.length : Int))
-        (now :: l, next))
-      ([], (0, 0))
-    |>.fst
-    |> ((0,0) :: ·)
-    |>.toArray
-    |>.reverse
+  let path : Array (Int × Int) :=
+    w₁.foldl
+          (fun (l, now) i ↦
+            let next :=
+              match i.dir with
+              | Direction.D => ((now.fst : Int) + (i.length : Int), now.snd)
+              | Direction.U => ((now.fst : Int) - (i.length : Int), now.snd)
+              | Direction.R => (now.fst, (now.snd : Int) + (i.length : Int))
+              | Direction.L => (now.fst, (now.snd : Int) - (i.length : Int))
+            (now :: l, next))
+          ([], (0, 0))
+        |>.fst
+        |> ((0, 0) :: ·)
+      |>.toArray
+      |>.reverse
   let ys : Array Int := path.map (·.fst) |> unique |>.qsort (· < ·)
   let xs : Array Int := path.map (·.snd) |> unique |>.qsort (· < ·)
   -- doubled map
-  let dm := path.windows2.foldl
-    (fun r ((y₁, x₁), (y₂, x₂)) ↦
-      let y₁' : Nat := ys.iter.enumerate.find? (fun iy ↦ iy.snd == y₁) |>.mapOr (·.fst) 0
-      let x₁' : Nat := xs.iter.enumerate.find? (fun ix ↦ ix.snd == x₁) |>.mapOr (·.fst) 0
-      let y₂' : Nat := ys.iter.enumerate.find? (fun iy ↦ iy.snd == y₂) |>.mapOr (·.fst) 0
-      let x₂' : Nat := xs.iter.enumerate.find? (fun ix ↦ ix.snd == x₂) |>.mapOr (·.fst) 0
-      if y₁' == y₂' then
-        fromTo' (2 * x₁') (2 * x₂')
-          |>.foldl (fun r x ↦ r.set (2 * y₁', x) 1) r
-      else
-        fromTo' (2 * y₁') (2 * y₂')
-          |>.foldl (fun r y ↦ r.set (y, 2 * x₁') 1) r)
-    (Rect.ofDim2 (2 * ys.size + 2) (2 * xs.size + 2) 0)
+  let dm :=
+    path.windows2.foldl
+      (fun r ((y₁, x₁), (y₂, x₂)) ↦
+        let y₁' : Nat := ys.iter.enumerate.find? (fun iy ↦ iy.snd == y₁) |>.mapOr (·.fst) 0
+        let x₁' : Nat := xs.iter.enumerate.find? (fun ix ↦ ix.snd == x₁) |>.mapOr (·.fst) 0
+        let y₂' : Nat := ys.iter.enumerate.find? (fun iy ↦ iy.snd == y₂) |>.mapOr (·.fst) 0
+        let x₂' : Nat := xs.iter.enumerate.find? (fun ix ↦ ix.snd == x₂) |>.mapOr (·.fst) 0
+        if y₁' == y₂' then
+          fromTo' (2 * x₁') (2 * x₂') |>.foldl (fun r x ↦ r.set (2 * y₁', x) 1) r
+        else
+          fromTo' (2 * y₁') (2 * y₂') |>.foldl (fun r y ↦ r.set (y, 2 * x₁') 1) r)
+      (Rect.ofDim2 (2 * ys.size + 2) (2 * xs.size + 2) 0)
   (dm, ys, xs)
 -- #eval List.range' 3 (5 - 3)
 -- #eval [(5, 8), (3,6), (8, 1), (0, 3)].map (·.fst) |>.mergeSort
 
 -- #eval [(5 : Int), 8, 9].head (by simp)
---- #eval List.zip [0, 1, 3, 4].dropLast [0, 1, 3, 4].tail
+-- - #eval List.zip [0, 1, 3, 4].dropLast [0, 1, 3, 4].tail
 -- #eval List.zip [0, 1, 2, 3, 4] <| List.zip [0, 1, 2, 3, 4].tail.dropLast [0, 1, 2, 3, 4].tail.tail
-def scanLine (total last_line_sum : Nat) (last_y : Int) :
-    (List (List (Direction × Int × Int))) → Nat
+def scanLine (total last_line_sum : Nat) (last_y : Int)
+    : (List (List (Direction × Int × Int))) → Nat
   | [] => total + last_line_sum
   | l :: r' =>
-      let y : Int := (l[0]?.mapOr (·.snd.fst) last_y)
-      let line_total := l.foldl
-          (fun (total, beg) (dir, _, x) ↦ match beg, dir with
+    let y : Int := (l[0]?.mapOr (·.snd.fst) last_y)
+    let line_total :=
+      l.foldl
+          (fun (total, beg) (dir, _, x) ↦
+            match beg, dir with
             | some (start, _), Direction.R => (total, some (start, x))
             | some (start, _), Direction.L => (total, some (start, x))
             | some (start, _), Direction.U => (total + (x - start).toNat + 1, none)
@@ -202,15 +210,16 @@ def scanLine (total last_line_sum : Nat) (last_y : Int) :
             | none, Direction.D => (total, some (x, x)))
           ((0 : Nat), (none : Option (Int × Int)))
         |> (fun (total, beg) ↦ if let some (b, e) := beg then total + (e - b + 1).toNat else total)
-      let lastHeight : Nat := (y - last_y).toNat
-      let windows2 := List.zip l.dropLast l.tail
-      let _line_sum : Int := windows2.map (fun (prev, curr) ↦ curr.snd.snd - prev.snd.snd + 1)
+    let lastHeight : Nat := (y - last_y).toNat
+    let windows2 := List.zip l.dropLast l.tail
+    let _line_sum : Int :=
+      windows2.map (fun (prev, curr) ↦ curr.snd.snd - prev.snd.snd + 1)
         |>.iter
         |>.enumerate
         |>.filter (fun p ↦ p.fst % 2 == 0)
         |>.map (·.snd)
         |>.fold (· + ·) 0
-      scanLine (total + last_line_sum * lastHeight) line_total y r'
+    scanLine (total + last_line_sum * lastHeight) line_total y r'
 
 def solve (path' : Array Input) : Nat :=
   let path := path'.map (fun p ↦ Input.mk p.colorCode.fst p.colorCode.snd p.colorCode)
@@ -219,27 +228,29 @@ def solve (path' : Array Input) : Nat :=
   -- convert units
   let width := filled.width / 2
   let height := filled.height / 2
-  let total := List.range height
-    |>.foldl (fun acc y ↦
-        List.range width
+  let total :=
+    List.range height
+      |>.foldl
+        (fun acc y ↦
+          List.range width
             |>.foldl
               (fun acc x ↦
                 if filled[((2 * y), (2 * x))]? == some 1 then
-                  let area := match
-                      filled[((2 * y + 1), (2 * x))]? == some 1,
+                  let area :=
+                    match filled[((2 * y + 1), (2 * x))]? == some 1,
                       filled[((2 * y), (2 * x + 1))]? == some 1,
                       filled[((2 * y + 1), (2 * x + 1))]? == some 1 with
-                    | true,  true,  true  => (ys[y + 1]! - ys[y]!) * (xs[x + 1]! - xs[x]!)
-                    | true,  true,  false => (ys[y + 1]! - ys[y]!) + (xs[x + 1]! - xs[x]!) - 1
-                    | true,  false, false => ys[y + 1]! - ys[y]!
-                    | false, true,  false => xs[x + 1]! - xs[x]!
+                    | true, true, true => (ys[y + 1]! - ys[y]!) * (xs[x + 1]! - xs[x]!)
+                    | true, true, false => (ys[y + 1]! - ys[y]!) + (xs[x + 1]! - xs[x]!) - 1
+                    | true, false, false => ys[y + 1]! - ys[y]!
+                    | false, true, false => xs[x + 1]! - xs[x]!
                     | false, false, false => 1
                     | _, _, _ => dbg "impossible" 0
                   acc + area.toNat
                 else
                   acc)
               acc)
-      0
+        0
   -- dbg s!"ys: {ys}, xs: {xs}\nfilled: {filled}" total
   total
 

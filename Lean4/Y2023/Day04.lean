@@ -6,24 +6,23 @@ namespace Y2023.Day04
 
 open Accumulation
 
-def parsed (source : String) : List Nat × List Nat :=
-  (toNats targets, toNats cands)
-  where
-    body    := (String.splitToList source (. == ':')).getD 1 ""
-    parts   := body.splitToList (. == '|')
-    targets := parts.getD 0 "no num"
-    cands   := parts.getD 1 "no name"
-    toNats  := fun (s : String) =>
-      let pair := String.splitToList s.trimAscii.toString (. == ' ')
-      let numbers := pair.filter (fun s => s != "")
-      numbers.map String.toNat!
+def parsed (source : String) : List Nat × List Nat := (toNats targets, toNats cands)
+where
+  body := (String.splitToList source (. == ':')).getD 1 ""
+  parts := body.splitToList (. == '|')
+  targets := parts.getD 0 "no num"
+  cands := parts.getD 1 "no name"
+  toNats := fun (s : String) =>
+    let pair := String.splitToList s.trimAscii.toString (. == ' ')
+    let numbers := pair.filter (fun s => s != "")
+    numbers.map String.toNat!
 
 -- #eval parsed "Card 1: 41 48 | 83  1 41"
 
 namespace Part1
 
 def evaluate (line : String) : Nat :=
-  let x     := parsed line
+  let x := parsed line
   let found := x.snd.filter (x.fst.contains ·)
   match found.length with
   | 0 => 0
@@ -44,9 +43,10 @@ def evaluate (n : Nat) (counts : Array Nat) (table : List (List Nat × List Nat)
   match table with
   | [] => counts.foldr (. + .) 0
   | List.cons line table' =>
-    let found   := line.snd.filter (line.fst.contains ·)
-    let num     := counts[n]!
-    let counts' := (List.range' 1 found.length).reverse.foldr (fun k c => c.modify (n + k) (. + num)) counts
+    let found := line.snd.filter (line.fst.contains ·)
+    let num := counts[n]!
+    let counts' :=
+      (List.range' 1 found.length).reverse.foldr (fun k c => c.modify (n + k) (. + num)) counts
     evaluate (n + 1) counts' table'
 
 def solve (lines : Array String) : Nat :=
@@ -54,7 +54,7 @@ def solve (lines : Array String) : Nat :=
 
 end Part2
 
-public def solve := AocProblem.config 2023 4
-  (·.splitOn "\n" |>.dropLast |>.toArray |> some) Part1.solve Part2.solve
+public def solve :=
+  AocProblem.config 2023 4 (·.splitOn "\n" |>.dropLast |>.toArray |> some) Part1.solve Part2.solve
 
 end Y2023.Day04

@@ -11,7 +11,8 @@ structure Input where
   spec : Array ((Nat × Nat) × Array Nat)
 deriving BEq, Repr
 
-instance : ToString Input where toString s := s!"{s.blocks.size}, {s.spec.size}"
+instance : ToString Input where
+  toString s := s!"{s.blocks.size}, {s.spec.size}"
 
 namespace parser
 
@@ -34,8 +35,9 @@ def parse_setting := do
 -- #eval AoCParser.parse parse_setting "4x4: 0 1 2"
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := Input.mk <$> separated parse_block eol <* eol <*> separated parse_setting eol
+where
+  parser : Parser Input :=
+    Input.mk <$> separated parse_block eol <* eol <*> separated parse_setting eol
 
 end parser
 

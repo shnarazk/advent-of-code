@@ -19,7 +19,8 @@ deriving BEq, Hashable, Repr
 
 -- instance : ToString Input where toString _ := s!"as string"
 -- instance : Repr Input where reprPrec _ _ := s!"as repr"
-instance : ToFormat Input where format _ := f!"«d: »"
+instance : ToFormat Input where
+  format _ := f!"«d: »"
 
 namespace parser
 
@@ -28,8 +29,8 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := return Input.mk
+where
+  parser : Parser Input := return Input.mk
 
 #guard AoCParser.parse number "123" == some 123
 
@@ -47,9 +48,8 @@ def solve (_ : Input) : Nat := Id.run do 0
 
 end Part2
 
-public def solve := AocProblem.config 2027 00
-  ((CiCL.T dbg (fun data ↦ f!"parsed as {data}")) ∘ parser.parse)
-  Part1.solve
-  Part2.solve
+public def solve :=
+  AocProblem.config 2027 00 ((CiCL.T dbg (fun data ↦ f!"parsed as {data}")) ∘ parser.parse)
+    Part1.solve Part2.solve
 
 end Y2027.Day00

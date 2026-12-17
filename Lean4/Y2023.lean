@@ -47,12 +47,11 @@ def solvers : List (Option String → IO AocProblem) := [
   Y2023.Day17.solve,
   Y2023.Day18.solve,
   Y2023.Day19.solve,
-  Y2023.Day20.solve,
+  Y2023.Day20.solve
 ]
 
 protected def solvedDays : Nat := solvers.length
 
-protected def solve (n: Nat) (option: Option String) : IO AocProblem :=
-  do
-    let day := (min solvers.length n) - 1
-    solvers.getD day (fun _ ↦ return AocProblem.new 2023 day) |> (· option)
+protected def solve (n : Nat) (option : Option String) : IO AocProblem := do
+  let day := (min solvers.length n) - 1
+  solvers.getD day (fun _ ↦ return AocProblem.new 2023 day) |> (· option)

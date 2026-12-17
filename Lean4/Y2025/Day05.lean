@@ -10,7 +10,8 @@ structure Input where
   ids : Array Nat
 deriving BEq, Repr
 
-instance : ToString Input where toString s := s!"{s.ranges}, {s.ids}"
+instance : ToString Input where
+  toString s := s!"{s.ranges}, {s.ids}"
 
 namespace parser
 
@@ -21,8 +22,8 @@ def parse_range := do Prod.mk <$> (number <* (pchar '-')) <*> number
 def parse_ids := separated number eol
 
 def parse : String → Option Input := AoCParser.parse parser
-  where
-    parser : Parser Input := do Input.mk <$> ((separated parse_range eol) <* eol <* eol) <*> parse_ids
+where
+  parser : Parser Input := do Input.mk <$> ((separated parse_range eol) <* eol <* eol) <*> parse_ids
 
 end parser
 
@@ -53,11 +54,13 @@ instance : DecidableLT (Nat × Bool) := by
       | isTrue heq =>
         match h3 with
         | isTrue hlt2 => isTrue (Or.inr ⟨heq, hlt2⟩)
-        | isFalse hnlt2 => isFalse (fun h ↦
+        | isFalse hnlt2 =>
+          isFalse (fun h ↦
             match h with
             | Or.inl hlt => absurd hlt hnlt
             | Or.inr ⟨_, hlt2⟩ => absurd hlt2 hnlt2)
-      | isFalse hneq => isFalse (fun h ↦
+      | isFalse hneq =>
+        isFalse (fun h ↦
           match h with
           | Or.inl hlt => absurd hlt hnlt
           | Or.inr ⟨heq', _⟩ => absurd heq' hneq)
@@ -66,15 +69,16 @@ instance : DecidableLT (Nat × Bool) := by
 #guard (2, true) < (3, false)
 
 def solve (input : Input) : Nat := Id.run do
-  let nodes : HashMap (Nat × Bool) Nat := input.ranges.foldl
-    (fun acc range ↦ acc
-      |>.alter (range.fst, false) (·.mapOr (· + 1) 1 |> some)
-      |>.alter (range.snd, true) (·.mapOr (· + 1) 1 |> some))
-    (HashMap.emptyWithCapacity (2 * input.ranges.size))
+  let nodes : HashMap (Nat × Bool) Nat :=
+    input.ranges.foldl
+      (fun acc range ↦
+        acc
+          |>.alter (range.fst, false) (·.mapOr (· + 1) 1 |> some)
+          |>.alter (range.snd, true) (·.mapOr (· + 1) 1 |> some))
+      (HashMap.emptyWithCapacity (2 * input.ranges.size))
   let mut (level, start, total) := (0, 0, 0)
   for ((n, b), c) in nodes.toArray.qsort (·.fst < ·.fst) do
-    if b
-    then
+    if b then
       level := level - c
       if level == 0 then total := total + (n + 1 - start)
     else
