@@ -1,4 +1,4 @@
-#import "@preview/lilaq:0.6.0" as lq
+#import "@preview/lilaq:0.7.0" as lq
 #let year = int(sys.inputs.at("year"))
 #set page(width: auto, height: auto, margin: 10pt)
 
