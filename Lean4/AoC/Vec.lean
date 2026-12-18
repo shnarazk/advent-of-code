@@ -41,6 +41,14 @@ lemma turn_four_times_eq_self : ∀ d : Dir, d.turn.turn.turn.turn = d := by
   cases d <;> simp
 -/
 
+/-- 4 direction neighbors -/
+def fourDirs : Array Dir := #[
+  Dir.N,
+  Dir.E,
+  Dir.S,
+  Dir.W
+]
+
 end Dir
 
 /-- 2D vector: `Int × Int` -/
@@ -64,6 +72,15 @@ instance : HSub Vec₂ Vec₂ Vec₂ where
 
 instance : HSub Vec₂ Int Vec₂ where
   hSub (v : Vec₂) (a : Int) : Vec₂ := (v.1 - a, v.2 - a)
+
+instance : HMul Vec₂ Int Vec₂ where
+  hMul (v : Vec₂) (a : Int) : Vec₂ := (v.1 * a, v.2 * a)
+
+instance : HMul Int Vec₂ Vec₂ where
+  hMul (a : Int) (v : Vec₂) : Vec₂ := (v.1 * a, v.2 * a)
+
+instance : HDiv Vec₂ Int Vec₂ where
+  hDiv (v : Vec₂) (a : Int) : Vec₂ := (v.1 / a, v.2 / a)
 
 /-- One of definitions of LT on Vec₂ -/
 instance : LT Vec₂ where
