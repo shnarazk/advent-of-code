@@ -1,22 +1,5 @@
 //! <https://adventofcode.com/2026/day/11>
-#![allow(dead_code)]
-#![allow(unused_imports)]
-#![allow(unused_variables)]
-use {
-    crate::{
-        framework::{AdventOfCode, ParseError, aoc},
-        // geometric::{Dim2, NeighborIter},
-    },
-    // rayon::prelude::*,
-    rustc_data_structures::fx::{FxHashMap, FxHasher},
-    serde::Serialize,
-    std::{
-        cmp::{Ordering, Reverse},
-        collections::{BinaryHeap, HashMap, HashSet},
-        hash::BuildHasherDefault,
-        mem::swap,
-    },
-};
+use crate::framework::{AdventOfCode, ParseError, aoc};
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 enum Arg {
@@ -74,12 +57,11 @@ pub struct Puzzle {
 mod parser {
     use {
         super::{Arg, Cond, Inst},
-        crate::parser::{parse_isize, parse_usize},
+        crate::parser::parse_isize,
         winnow::{
             ModalResult, Parser,
-            ascii::{alpha1, newline, space1},
-            combinator::{alt, repeat, separated, seq},
-            token::one_of,
+            ascii::newline,
+            combinator::{alt, separated, seq},
         },
     };
 
