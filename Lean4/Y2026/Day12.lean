@@ -7,7 +7,7 @@ public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
 public import «AoC».Combinator
--- public import «AoC».Vec
+public import «AoC».Vec
 
 namespace Y2026.Day12
 
@@ -50,13 +50,32 @@ def parse : String → Option (Array Input) := AoCParser.parse (separated parser
 where
   parser : Parser Input := parse_maze
 
-#guard AoCParser.parse number "123" == some 123
-
 end parser
 
 namespace Part1
 
-def solve (_ : Array Input) : Nat := Id.run do 0
+open Dim2
+
+/-
+-------
+The description implies an 8 layered grid network.
+But we can use an strong assumption: **all grids have only 4 connecting ports**.
+Therefore the solution comes from not layered but iterated shortest path searches.
+-------
+-/
+
+/--
+A high-level grid representation achieved by Dijkstra's algorithm
+- port → port ↦ ℕ
+- 6 elements: N ↔ S, N ↔ W, N ↔ E, S ↔ W, S ↔ E, W ↔ E
+-/
+abbrev Cell := HashMap (Dir × Dir) Nat
+
+def mundaneGridToCell (_map : Rect Bool) : Cell := Id.run do HashMap.emptyWithCapacity 4
+
+def solve (_ : Array Input) : Nat := Id.run do
+  let mut _mapping : HashMap (Nat × Char) Cell := HashMap.emptyWithCapacity 1000
+  0
 
 end Part1
 
@@ -66,8 +85,6 @@ def solve (_ : Array Input) : String := "\"Completed 2026!\""
 
 end Part2
 
-public def solve :=
-  AocProblem.config 2026 12 ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
-    Part1.solve Part2.solve
+public def solve := AocProblem.config 2026 12 parser.parse Part1.solve Part2.solve
 
 end Y2026.Day12
