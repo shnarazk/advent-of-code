@@ -28,13 +28,13 @@ end parser
 
 namespace Part1
 
-def solve (data : Input) : Nat := data.drop (data.size - 3) |>.iter |>.product
+def solve (data : Input) : Nat := data.drop (data.size - 3) |>.iter.product
 
 end Part1
 
 namespace Part2
 
-def solve (data : Input) : Nat := data.take 3 |>.iter |>.product
+def solve (data : Input) : Nat := data.take 3 |>.iter.product
 
 end Part2
 

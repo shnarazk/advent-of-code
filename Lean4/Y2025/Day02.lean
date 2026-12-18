@@ -16,7 +16,6 @@ partial def iLog10 (a : UInt64) : Int := if a < 10 then 0 else 1 + iLog10 (a / 1
 @[inline]
 def pick (a : UInt64) (size nth : Nat) : UInt64 :=
   let len : Nat := (a.iLog10 + 1).toNat
-  -- assert! len ≥ size * (nth + 1)
   (a / (10 ^ (len - size * (nth + 1))).toUInt64) % (10 ^ size)
 
 #guard pick 112233 2 2 = 33

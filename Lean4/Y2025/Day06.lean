@@ -39,10 +39,7 @@ def parse_ops : Parser (Array Op) := whitespaces? *> separated parse_op whitespa
 
 def parse (str : String) : Option Input := AoCParser.parse parser str
 where
-  parser : Parser Input := do
-    let problems ← parse_part1 <* eol
-    let ops ← parse_ops
-    pure <| Input.mk problems ops str
+  parser : Parser Input := do (Input.mk · · str) <$> (parse_part1 <* eol) <*> parse_ops
 
 end parser
 
@@ -63,13 +60,12 @@ namespace Part2
 open Option
 
 def solve (input : Input) : Nat := Id.run do
-  let slices := input.data |>.split '\n' |>.filter (!·.isEmpty)
+  let slices := input.data.split '\n' |>.filter (!·.isEmpty)
   let num_lines := slices.length
-  let lines := slices |>.map (fun s ↦ s.chars.toArray) |>.take (num_lines - 1) |>.toArray
-  let lastLine := slices |>.toList |>.getLast! |>.toString
+  let lines := slices.map (fun s ↦ s.chars.toArray) |>.take (num_lines - 1) |>.toArray
+  let lastLine := slices.toList.getLast!.toString
   let columnStarts :=
-    lastLine.chars
-      |>.enumerate
+    lastLine.chars.enumerate
       |>.filterMap (fun (i, c) ↦ (c != ' ').map (fun _ ↦ i))
       |>.toList
       |>.concat (lastLine.length + 1)

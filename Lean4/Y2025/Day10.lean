@@ -71,12 +71,9 @@ open Std
 
 /-- return the status of lightscorresponding to the button `state` -/
 def toIndicatorStatus (buttons : Array (Array Nat)) (state : Array Bool) (len : Nat) : Array Bool :=
-  state.iter
-    |>.enumerate
-    |>.fold
-      (fun acc (n, b) ↦
-        if b then buttons[n]!.iter.fold (fun acc i ↦ acc.modify i (!·)) acc else acc)
-      (Array.replicate len false)
+  state.iter.enumerate.fold
+    (fun acc (n, b) ↦ if b then buttons[n]!.iter.fold (fun acc i ↦ acc.modify i (!·)) acc else acc)
+    (Array.replicate len false)
 
 #guard toIndicatorStatus #[#[1], #[0, 2]] #[false, true] 3 == #[true, false, true]
 #guard toIndicatorStatus #[#[1], #[1, 2]] #[true, true] 3 == #[false, false, true]
