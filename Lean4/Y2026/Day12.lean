@@ -15,10 +15,13 @@ open Std
 
 /-- The input data. -/
 structure Input where
+  room_id : Char
+  recursive_map : Array (Array Char)
+  mundane_map : Array (Array Bool)
 deriving BEq, Hashable, Repr
 
 instance : ToString Input where
-  toString _ := s!""
+  toString s := s!"«{s.room_id}: {s.recursive_map.size}-{s.mundane_map.size}»"
 
 namespace parser
 
@@ -26,9 +29,26 @@ open WinnowParsers
 open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
-def parse : String → Option Input := AoCParser.parse parser
+def room_id : Parser Char := asciiLetter <|> digit
+
+def parse_room_id : Parser Char := pstring "Room \"" *> room_id <* pstring "\":"
+
+#guard AoCParser.parse parse_room_id "Room \"1\":" == some '1'
+
+def parse_recursive_map : Parser (Array (Array Char)) := do separated (repeated room_id) eol
+
+-- #guard AoCParser.parse parse_recursive_map "12\nA3" == some #[#['1', '2'], #['A', '3']]
+
+def parse_mundane_map : Parser (Array (Array Bool)) := do
+  separated (repeated ((· = '#') <$> (pchar '.' <|> pchar '#'))) eol
+
+def parse_maze : Parser Input := do
+  Input.mk <$> (parse_room_id <* eol <* eol) <*> (parse_recursive_map <* eol <* eol)
+    <*> parse_mundane_map
+
+def parse : String → Option (Array Input) := AoCParser.parse (separated parser (eol <* eol <* eol))
 where
-  parser : Parser Input := return Input.mk
+  parser : Parser Input := parse_maze
 
 #guard AoCParser.parse number "123" == some 123
 
@@ -36,13 +56,13 @@ end parser
 
 namespace Part1
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (_ : Array Input) : Nat := Id.run do 0
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (_ : Array Input) : String := "\"Completed 2026!\""
 
 end Part2
 
