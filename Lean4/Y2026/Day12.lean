@@ -96,11 +96,57 @@ def mundaneGridToCell (map : Rect Bool) : Cell := Id.run do
       cell := cell.insert (db, de) dists[e]! |>.insert (de, db) dists[e]!
   cell
 
+def mundaneCells (rooms : Array Input) : HashMap Char Cell :=
+  rooms.foldl
+    (fun acc r ↦ acc.insert r.room_id (mundaneGridToCell (Rect.of2DMatrix r.mundane_map)))
+    (HashMap.emptyWithCapacity rooms.size)
+
+/--
+build upper level cell from the current level cell configuration.
+But we have to consider connecting ports' weights instead of cells.
+In this level, cells behave as *wires*.
+It's clear we make a collection of `(Cell × Dir)`. So we index them by `(Nat × Nat × Dir)`.
+
++-*-+-*-+-*-+
+|   |   |   |
+*   *   *   *
+|   |   |   |
++-*-+{*}+-*-+
+|   |   |   |
+*  (*)  *   *
+|   |   |   |
++-*-+-*-+-*-+
+-/
+def upperGridToCell (map : Rect Char) (cells : HashMap Char Cell) : Cell := Id.run do
+  let unit : Int := map.height / 2
+  let externalNodes : Array (Vec₂ × Dir) :=
+    #[((0, unit), Dir.N), ((unit, 2 * unit), Dir.E), ((2 * unit, unit), Dir.S), ((unit, 0), Dir.W)]
+  let mut cell : Cell := HashMap.emptyWithCapacity 4
+  for (b, i) in externalNodes.take 3 |>.zipIdx do
+    assert! map.validIndex? b.fst
+    let mut to_visit : List (Vec₂ × Dir) := [b]
+    let mut dists : HashMap (Vec₂ × Dir) (Option Nat) :=
+      HashMap.emptyWithCapacity 10 |>.insert b (some 0)
+    while h : to_visit ≠ [] do
+      let node : Vec₂ × Dir := to_visit.head h
+      to_visit := to_visit.tail!
+      for dir in Dir.fourDirs do
+        let c : Cell := cells[map[node.fst]!]!
+        let dist : Option Nat := (· + ·) <$> dists[node]! <*> c[(node.snd, dir)]!
+        let currentDist : Option Nat := dists[(node.fst, dir)]!
+        if dist.isSome && (currentDist.isNone || dist.getD 0 < currentDist.getD 0) then
+          -- TODO: push to to_visit
+          dists := dists.insert (node.fst, dir) dist
+      for (e, _) in externalNodes.zipIdx.drop (i + 1) do
+        let dist := dists[e]!
+        cell := cell.insert (b.snd, e.snd) dist |>.insert (e.snd, b.snd) dist
+  cell
+
 def solve (rooms : Array Input) : Nat := Id.run do
-  let mut _mapping : HashMap (Nat × Char) Cell := HashMap.emptyWithCapacity 1000
-  for r in rooms do
-    let x := mundaneGridToCell (Rect.of2DMatrix r.mundane_map)
-    return dbg s!"{x.toArray}" 0
+  let mut mapping : HashMap Char Cell := mundaneCells rooms
+  for _level in 0...8 do
+    let mut mapping' : HashMap Char Cell := HashMap.emptyWithCapacity rooms.size
+    mapping := mapping'
   dbg "aa:{rooms.size}" 122
 
 end Part1
