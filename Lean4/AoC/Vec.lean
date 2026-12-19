@@ -49,6 +49,18 @@ def fourDirs : Array Dir := #[
   Dir.W
 ]
 
+/-- 8 direction neighbors -/
+def eightDirs : Array (Array Dir) := #[
+  #[Dir.N],
+  #[Dir.N, Dir.E],
+  #[Dir.E],
+  #[Dir.E, Dir.S],
+  #[Dir.S],
+  #[Dir.S, Dir.W],
+  #[Dir.W],
+  #[Dir.W, Dir.N]
+]
+
 end Dir
 
 /-- 2D vector: `Int × Int` -/
