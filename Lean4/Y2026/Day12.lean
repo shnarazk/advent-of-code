@@ -12,16 +12,17 @@ public import «AoC».Vec
 namespace Y2026.Day12
 
 open Std
+open Dim2
 
 /-- The input data. -/
 structure Input where
   room_id : Char
-  recursive_map : Array (Array Char)
-  mundane_map : Array (Array Bool)
-deriving BEq, Hashable, Repr
+  recursive_map : Rect Char
+  mundane_map : Rect Bool
+deriving BEq, Hashable
 
 instance : ToString Input where
-  toString s := s!"«{s.room_id}: {s.recursive_map.size}-{s.mundane_map.size}»"
+  toString s := s!"«{s.room_id}: {s.recursive_map.geometory}-{s.mundane_map.geometory}»"
 
 namespace parser
 
@@ -35,12 +36,13 @@ def parse_room_id : Parser Char := pstring "Room \"" *> room_id <* pstring "\":"
 
 #guard AoCParser.parse parse_room_id "Room \"1\":" == some '1'
 
-def parse_recursive_map : Parser (Array (Array Char)) := do separated (repeated room_id) eol
+def parse_recursive_map : Parser (Rect Char) := do
+  Rect.of2DMatrix <$> separated (repeated room_id) eol
 
 -- #guard AoCParser.parse parse_recursive_map "12\nA3" == some #[#['1', '2'], #['A', '3']]
 
-def parse_mundane_map : Parser (Array (Array Bool)) := do
-  separated (repeated ((· = '.') <$> (pchar '.' <|> pchar '#'))) eol
+def parse_mundane_map : Parser (Rect Bool) := do
+  Rect.of2DMatrix <$> (separated (repeated ((· = '.') <$> (pchar '.' <|> pchar '#'))) eol)
 
 def parse_maze : Parser Input := do
   Input.mk <$> (parse_room_id <* eol <* eol) <*> (parse_recursive_map <* eol <* eol)
@@ -54,8 +56,6 @@ end parser
 
 namespace Part1
 
-open Dim2
-
 /-
 -------
 The description implies an 8 layered grid network.
@@ -66,7 +66,7 @@ Therefore the solution comes from not layered but iterated shortest path searche
 
 /--
 A high-level grid representation achieved by Dijkstra's algorithm
-- port → port ↦ ℕ
+- port → port ↦ Option ℕ
 - 6 elements: N ↔ S, N ↔ W, N ↔ E, S ↔ W, S ↔ E, W ↔ E
 -/
 abbrev Cell := HashMap (Dir × Dir) (Option Nat)
@@ -98,8 +98,10 @@ def mundaneGridToCell (map : Rect Bool) : Cell := Id.run do
 
 def mundaneCells (rooms : Array Input) : HashMap Char Cell :=
   rooms.foldl
-    (fun acc r ↦ acc.insert r.room_id (mundaneGridToCell (Rect.of2DMatrix r.mundane_map)))
+    (fun acc r ↦ acc.insert r.room_id (mundaneGridToCell r.mundane_map))
     (HashMap.emptyWithCapacity rooms.size)
+
+abbrev Index := Vec₂ × Dir
 
 /--
 build upper level cell from the current level cell configuration.
@@ -119,35 +121,50 @@ It's clear we make a collection of `(Cell × Dir)`. So we index them by `(Nat ×
 -/
 def upperGridToCell (map : Rect Char) (cells : HashMap Char Cell) : Cell := Id.run do
   let unit : Int := map.height / 2
-  let externalNodes : Array (Vec₂ × Dir) :=
+  let externalNodes : Array Index :=
     #[((0, unit), Dir.N), ((unit, 2 * unit), Dir.E), ((2 * unit, unit), Dir.S), ((unit, 0), Dir.W)]
   let mut cell : Cell := HashMap.emptyWithCapacity 4
   for (b, i) in externalNodes.take 3 |>.zipIdx do
     assert! map.validIndex? b.fst
-    let mut to_visit : List (Vec₂ × Dir) := [b]
-    let mut dists : HashMap (Vec₂ × Dir) (Option Nat) :=
-      HashMap.emptyWithCapacity 10 |>.insert b (some 0)
+    let mut to_visit : List Index := [b]
+    let mut dists : HashMap Index (Option Nat) := HashMap.emptyWithCapacity 10 |>.insert b (some 0)
     while h : to_visit ≠ [] do
-      let node : Vec₂ × Dir := to_visit.head h
+      let node : Index := to_visit.head h
       to_visit := to_visit.tail!
       for dir in Dir.fourDirs do
+        assert! cells.contains map[node.fst]!
         let c : Cell := cells[map[node.fst]!]!
-        let dist : Option Nat := (· + ·) <$> dists[node]! <*> c[(node.snd, dir)]!
-        let currentDist : Option Nat := dists[(node.fst, dir)]!
-        if dist.isSome && (currentDist.isNone || dist.getD 0 < currentDist.getD 0) then
-          -- TODO: push to to_visit
+        let some dist := (· + ·) <$> dists.getD node none <*> c.getD (node.snd, dir) none
+          | continue
+        let currentDist : Option Nat := dists.getD (node.fst, dir) none
+        if (currentDist.isNone || dist < currentDist.getD 0) then
           dists := dists.insert (node.fst, dir) dist
+          let compl : Index := (node.fst + dir.asVec₂, dir.opposite)
+          if map.validIndex? compl.fst then
+            dists := dists.insert compl (some (dist + 1))
+            to_visit := to_visit ++ [compl]
       for (e, _) in externalNodes.zipIdx.drop (i + 1) do
-        let dist := dists[e]!
+        let dist : Option Nat := dists.getD e none
         cell := cell.insert (b.snd, e.snd) dist |>.insert (e.snd, b.snd) dist
   cell
 
+def dumpCell (c : Cell) : String :=
+  #[(Dir.N, Dir.E), (.N, .S), (.N, .W), (.W, .E), (.W, .S), (.S, .E)].iter.filterMap
+      (fun p ↦ (p, ·) <$> c[p]!)
+    |>.fold (fun acc p ↦ acc ++ s!"{p}, ") ""
+
+def dumpCellMap (x : HashMap Char Cell) : String :=
+  x.fold (fun acc k v ↦ acc ++ s!"{k}:{dumpCell v}\n") ""
+
 def solve (rooms : Array Input) : Nat := Id.run do
-  let mut mapping : HashMap Char Cell := mundaneCells rooms
-  for _level in 0...8 do
+  let mut mapping : HashMap Char Cell := (fun x ↦ dbg s!"{dumpCellMap x}" x) <| mundaneCells rooms
+  for level in 0...8 do
     let mut mapping' : HashMap Char Cell := HashMap.emptyWithCapacity rooms.size
-    mapping := mapping'
-  dbg "aa:{rooms.size}" 122
+    for room in rooms do
+      mapping' := mapping'.insert room.room_id (upperGridToCell room.recursive_map mapping)
+      return dbg s!"{dumpCellMap mapping'}" 0
+    mapping := dbg s!"!{level}:{rooms.size}" mapping'
+  dbg s!"?rooms:{rooms.size}" mapping.size
 
 end Part1
 
