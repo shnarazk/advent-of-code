@@ -30,11 +30,13 @@
           default = pkgs.mkShell {
             packages = [
               pkgs.cargo-watch
+              pkgs.elan
               pkgs.graphviz
               pkgs.lldb_22
-              # pkgs.libiconv
               # pkgs.samply # a profiler
-              # pkgs.tokei
+              pkgs.tinymist
+              pkgs.typst
+              pkgs.watchexec
             ];
           };
         }
