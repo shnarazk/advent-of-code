@@ -80,11 +80,7 @@ end parser
 
 namespace Part1
 
-def solve (input : Input) : Nat := Id.run do
-  let mut dist : Nat := 0
-  for c in input do
-    dist := dist + jumpDistance c dist
-  return dist
+def solve (input : Input) : Nat := input.iter.fold (fun d c ↦ d + jumpDistance c d) 0
 
 end Part1
 

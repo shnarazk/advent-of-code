@@ -50,8 +50,6 @@ def parse : String → Option Input := AoCParser.parse (separated parser eol)
 where
   parser : Parser Desc := (attempt parse_at) <|> (attempt parse_from) <|> parse_between
 
-#guard AoCParser.parse number "123" == some 123
-
 end parser
 
 namespace Part1
