@@ -114,6 +114,7 @@ def fileName (self : AocProblem) (ext : Option String) : IO String :=
 def getData (self : AocProblem) (ext : Option String) : IO String :=
   dataFileName self.year self.day ext >>= readData
 
+/-- return the saved answers -/
 def getAnswers (self : AocProblem) (ext : Option String) : IO (String × String) := do
   try
     let txt ← answerFileName >>= readData

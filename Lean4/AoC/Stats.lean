@@ -42,11 +42,13 @@ def Kde.evaluateGrid (self : Kde) (lo hi : Float) (m : Nat) : Array (Float × Fl
   let step : Float := (hi - lo) / (m - 1).toFloat
   (Array.range m).map (fun i ↦ let x := lo + step * i.toFloat; (x, self.pdf x))
 
+/-- return kde data table -/
 public def kde (data : Array Float) (lo hi : Float) (m : Nat) : Array (Float × Float) :=
   match Kde.new data none with
   | none => #[]
   | some kd => kd.evaluateGrid lo hi m
 
+/-- return histogram data table -/
 public def hist (data : Array Float) (lo hi : Float) (m : Nat) : Array (Nat × Float) := Id.run do
   let mut bands : Array Float := Array.replicate m 0.0
   let step : Float := (hi - lo) / m.toFloat

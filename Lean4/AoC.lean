@@ -136,9 +136,12 @@ def aoc_driver (year : Nat) (days : Array Nat) (alt : Option String) : IO Unit :
 
 /-- Run all puzzles of `year` and dump the result to a JSON file. -/
 structure StatJson where
+  /-- kernel density estimation -/
   kde : Array (Float × Float)
+  /-- histogram -/
   hist : Array (Nat × Float)
 
+/-- `StatJson` can be dumped to a JSON. -/
 instance : Lean.ToJson StatJson where
   toJson (s : StatJson) :=
     Lean.Json.mkObj [
@@ -146,6 +149,7 @@ instance : Lean.ToJson StatJson where
       ⟨"hist", Lean.ToJson.toJson s.hist⟩
     ]
 
+/-- run benchmark then save the result -/
 def benchmark_driver (year : Nat) : IO Unit := do
   let solved := events.find? year |>.map (·.fst) |>.getD 1
   let results ← List.range solved |>.mapM (fun d ↦ run year (d + 1) none)

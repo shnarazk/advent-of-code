@@ -139,6 +139,7 @@ macro_rules
 
 -- def Vec₂.toUInt64 (v : Vec₂) : (UInt64 × UInt64) := (v.1.toUInt64, v.2.toUInt64)
 
+/-- return the opposite dir -/
 def Dir.opposite (d : Dir) : Dir :=
   match d with
   | Dir.N => Dir.S
