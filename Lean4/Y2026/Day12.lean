@@ -80,7 +80,7 @@ def mundaneGridToCell (map : Rect Bool) : Cell := Id.run do
     assert! map[b]!
     let mut to_visit : List Vec₂ := [b]
     let mut dists : Rect (Option Nat) := map.map (fun (_ : Bool) ↦ none)
-    dists := dists.set b (some 1)
+    dists := dists.set b (some 0)
     while to_visit != [] do
       let node := to_visit.head!
       to_visit := to_visit.tail!
@@ -157,14 +157,23 @@ def dumpCellMap (x : HashMap Char Cell) : String :=
   x.fold (fun acc k v ↦ acc ++ s!"{k}:{dumpCell v}\n") ""
 
 def solve (rooms : Array Input) : Nat := Id.run do
-  let mut mapping : HashMap Char Cell := (fun x ↦ dbg s!"{dumpCellMap x}" x) <| mundaneCells rooms
-  for level in 0...8 do
+  let mut mapping : HashMap Char Cell :=
+    (fun x ↦
+        dbg
+          s!"Level 0:\
+            \n{dumpCellMap x}"
+          x) <|
+      mundaneCells rooms
+  for level in 0...=8 do
     let mut mapping' : HashMap Char Cell := HashMap.emptyWithCapacity rooms.size
     for room in rooms do
       mapping' := mapping'.insert room.room_id (upperGridToCell room.recursive_map mapping)
-      return dbg s!"{dumpCellMap mapping'}" 0
-    mapping := dbg s!"!{level}:{rooms.size}" mapping'
-  dbg s!"?rooms:{rooms.size}" mapping.size
+    mapping :=
+      dbg
+        s!"Level {level + 1}\
+          \n{dumpCellMap mapping'}"
+        mapping'
+  mapping['T']![(Dir.W, Dir.E)]!.getD 0
 
 end Part1
 
