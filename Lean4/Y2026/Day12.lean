@@ -1,12 +1,9 @@
 module
 
 public import Itertools
-public meta import Itertools
 public import WinnowParsers
-public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
-public import «AoC».Combinator
 public import «AoC».Vec
 
 namespace Y2026.Day12
@@ -27,7 +24,6 @@ instance : ToString Input where
 namespace parser
 
 open WinnowParsers
-open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def room_id : Parser Char := asciiLetter <|> digit
@@ -57,11 +53,9 @@ end parser
 namespace Part1
 
 /-
--------
 The description implies an 8 layered grid network.
 But we can use an strong assumption: **all grids have only 4 connecting ports**.
 Therefore the solution comes from not layered but iterated shortest path searches.
--------
 -/
 
 /--
@@ -157,22 +151,12 @@ def dumpCellMap (x : HashMap Char Cell) : String :=
   x.fold (fun acc k v ↦ acc ++ s!"{k}:{dumpCell v}\n") ""
 
 def solve (rooms : Array Input) : Nat := Id.run do
-  let mut mapping : HashMap Char Cell :=
-    (fun x ↦
-        dbg
-          s!"Level 0:\
-            \n{dumpCellMap x}"
-          x) <|
-      mundaneCells rooms
-  for level in 0...=8 do
+  let mut mapping : HashMap Char Cell := mundaneCells rooms
+  for _ in 0...=8 do
     let mut mapping' : HashMap Char Cell := HashMap.emptyWithCapacity rooms.size
     for room in rooms do
       mapping' := mapping'.insert room.room_id (upperGridToCell room.recursive_map mapping)
-    mapping :=
-      dbg
-        s!"Level {level + 1}\
-          \n{dumpCellMap mapping'}"
-        mapping'
+    mapping := mapping'
   mapping['T']![(Dir.W, Dir.E)]!.getD 0
 
 end Part1
