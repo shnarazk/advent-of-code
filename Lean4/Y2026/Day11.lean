@@ -13,6 +13,43 @@ namespace Y2026.Day11
 
 open Std
 
+inductive Arg where
+  | Acc
+  | Lit (n : Int)
+deriving BEq, Hashable, Repr
+
+instance : ToString Arg where
+  toString arg :=
+    match arg with
+    | Arg.Acc => s!"acc"
+    | Arg.Lit n => s!"{n}"
+
+inductive Order where
+  | LT (a : Int)
+  | GT (a : Int)
+deriving BEq, Hashable, Repr
+
+instance : ToString Order where
+  toString ord :=
+    match ord with
+    | Order.LT a => s!"if acc < {a}"
+    | Order.GT a => s!"if acc > {a}"
+
+inductive Inst where
+  | Add (a b : Arg) (c : Option Order)
+  | Sub (a b : Arg) (c : Option Order)
+deriving BEq, Hashable, Repr
+
+instance : ToString Inst where
+  toString inst :=
+    match inst with
+    | Inst.Add a b none => s!"{a} + {b}"
+    | Inst.Add a b (some c) => s!"{a} + {b} {c}"
+    | Inst.Sub a b none => s!"{a} - {b}"
+    | Inst.Sub a b (some c) => s!"{a} - {b} {c}"
+
+#guard s!"{Inst.Add Arg.Acc (Arg.Lit 42) (some (Order.LT 8))}" == "acc + 42 if acc < 8"
+
 /-- The input data. -/
 structure Input where
 deriving BEq, Hashable, Repr
@@ -26,28 +63,55 @@ open WinnowParsers
 open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
-def parse : String → Option Input := AoCParser.parse parser
-where
-  parser : Parser Input := return Input.mk
+def parse_arg : Parser Arg := do
+  ((fun _ ↦ Arg.Acc) <$> pstring "acc") <|> ((fun n ↦ Arg.Lit n) <$> number_signed)
 
-#guard AoCParser.parse number "123" == some 123
+#guard AoCParser.parse parse_arg "acc" == some Arg.Acc
+#guard AoCParser.parse parse_arg "-8" == some (Arg.Lit (-8))
+
+def parse_condition : Parser Order := do
+  let op ← pstring " if acc " *> ((pchar '<') <|> (pchar '>'))
+  let arg ← pchar ' ' *> number_signed
+  return (if op == '<' then Order.LT else Order.GT) arg
+
+#guard AoCParser.parse parse_condition " if acc > 1055" == some (Order.GT 1055)
+
+def parse_inst_no_cond : Parser Inst := do
+  let arg1 ← pstring "acc = " *> parse_arg
+  let op ← pchar ' ' *> (pchar '+' <|> pchar '-')
+  let arg2 ← pchar ' ' *> parse_arg
+  return (if op == '+' then Inst.Add else Inst.Sub) arg1 arg2 none
+
+def parse_inst_with_cond : Parser Inst := do
+  let arg1 ← pstring "acc = " *> parse_arg
+  let op ← pchar ' ' *> (pchar '+' <|> pchar '-')
+  let arg2 ← pchar ' ' *> parse_arg
+  let cond ← parse_condition
+  return (if op == '+' then Inst.Add else Inst.Sub) arg1 arg2 cond
+
+def parse_inst : Parser Inst := do (attempt parse_inst_with_cond) <|> parse_inst_no_cond
+
+def parse : String → Option (Array Inst) := AoCParser.parse (separated parse_inst eol)
+
+-- #eval parse "acc = acc + 4" -- == some 123
+-- #eval parse "acc = 2109 - acc if acc > 1055" -- == some 123
 
 end parser
 
 namespace Part1
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (_ : Array Inst) : Nat := Id.run do 0
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (_ : Array Inst) : Nat := Id.run do 0
 
 end Part2
 
 public def solve :=
-  AocProblem.config 2026 11 ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
+  AocProblem.config 2026 11 ((CiCL.T dbg (fun data ↦ s!"parsed as {data.getD #[]}")) ∘ parser.parse)
     Part1.solve Part2.solve
 
 end Y2026.Day11
