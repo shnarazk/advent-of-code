@@ -142,6 +142,9 @@ fn coeff(arg: &Arg) -> (isize, isize) {
 }
 
 /// The instruction's result as `s * v + c` in terms of the accumulator `v` before it.
+/// The slope must be `1` or `-1`, which holds exactly when one operand is `acc`
+/// and the other is a literal. Other forms (`acc + acc`, `5 - 3`, `acc - acc`) are
+/// rejected here.
 fn affine(inst: &Inst) -> (isize, isize) {
     let (a, b, is_sub) = match inst {
         Inst::Add(a, b, _) => (a, b, false),
@@ -149,11 +152,16 @@ fn affine(inst: &Inst) -> (isize, isize) {
     };
     let (sa, oa) = coeff(a);
     let (sb, ob) = coeff(b);
-    if is_sub {
+    let (s, c) = if is_sub {
         (sa - sb, oa - ob)
     } else {
         (sa + sb, oa + ob)
-    }
+    };
+    assert!(
+        s == 1 || s == -1,
+        "instruction {inst:?} has slope {s}; expected exactly one `acc` operand"
+    );
+    (s, c)
 }
 
 /// Accumulator values `v` for which the condition holds (first) and fails (second).
@@ -163,16 +171,6 @@ fn cond_ranges(cond: &Cond) -> (Range, Range) {
         // For integers, `acc > y` is `not (acc < y + 1)`.
         Cond::Gt(y) => ((Some(y + 1), None), (None, Some(y))),
     }
-}
-
-/// `a / b` rounded down, for `b > 0`.
-fn floor_div(a: isize, b: isize) -> isize {
-    a.div_euclid(b)
-}
-
-/// `a / b` rounded up, for `b > 0`.
-fn ceil_div(a: isize, b: isize) -> isize {
-    -(-a).div_euclid(b)
 }
 
 /// Intersection of two ranges; `None` if empty.
@@ -185,25 +183,15 @@ fn intersect((a_lo, a_hi): Range, (b_lo, b_hi): Range) -> Option<Range> {
     }
 }
 
-/// The values `v` with `s * v + c` in `range`; `None` if there are none.
-fn preimage((lo, hi): Range, s: isize, c: isize) -> Option<Range> {
-    if s == 0 {
-        // A constant map: either every `v` qualifies or none does.
-        let ok = lo.is_none_or(|l| c >= l) && hi.is_none_or(|h| c <= h);
-        return ok.then_some((None, None));
-    }
-    // Solve `t * v` in `[num_lo, num_hi]` with `t = |s|`; negative `s` flips the interval.
-    let t = s.abs();
-    let (num_lo, num_hi) = if s > 0 {
+/// The values `v` with `s * v + c` in `range`, for `s` equal to `1` or `-1`.
+/// Since `s * s = 1`, `v = s * (y - c)` for each `y` in `range`, so the bounds
+/// map directly and a negative `s` swaps them. A nonempty range stays nonempty.
+fn preimage((lo, hi): Range, s: isize, c: isize) -> Range {
+    assert!(s == 1 || s == -1, "preimage needs slope ±1, got {s}");
+    if s == 1 {
         (lo.map(|l| l - c), hi.map(|h| h - c))
     } else {
         (hi.map(|h| c - h), lo.map(|l| c - l))
-    };
-    let v_lo = num_lo.map(|a| ceil_div(a, t));
-    let v_hi = num_hi.map(|b| floor_div(b, t));
-    match (v_lo, v_hi) {
-        (Some(l), Some(h)) if l > h => None,
-        _ => Some((v_lo, v_hi)),
     }
 }
 
@@ -244,7 +232,7 @@ fn pull_back(inst: &Inst, cond: Option<&Cond>, target: &[Range]) -> Vec<Range> {
     let mut pieces = Vec::new();
     for &r in target {
         // The condition holds, so the instruction runs and its result must land in `r`.
-        pieces.extend(preimage(r, s, c).and_then(|p| intersect(p, holds)));
+        pieces.extend(intersect(preimage(r, s, c), holds));
         // The condition fails, so the accumulator is unchanged and must already be in `r`.
         if let Some(f) = fails {
             pieces.extend(intersect(r, f));
