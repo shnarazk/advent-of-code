@@ -124,6 +124,39 @@ structure Range where
 instance : Inhabited Range where
   default := ⟨none, none⟩
 
+/-- Implementation note: this function relies on strong assumptions about discreteness. -/
+instance : Ord Range where
+  compare a b :=
+    match a.startAt, b.startAt with
+    | none, none => Ordering.eq
+    | none, _ => Ordering.lt
+    | _, none => Ordering.gt
+    | some a, some b => compare a b
+
+def marge (a b : Range) : Option Range := Id.run do
+  assert! compare a b ≠ Ordering.gt
+  let some e := a.endAt
+    | return none
+  let some s := b.startAt
+    | return none
+  if e + 1 == s then
+    some (Range.mk a.startAt b.endAt)
+  else
+    none
+
+def margeRanges (rs : Array Range) : Array Range :=
+  if h : rs.size < 2 then
+    rs
+  else
+    let a := rs[0]'(by grind)
+    let b := rs[1]'(by grind)
+    if let some m := marge a b then
+      #[m].append (margeRanges (rs.drop 2))
+    else
+      #[a].append (margeRanges (rs.drop 1))
+
+def normalize (rs : Array Range) : Array Range := rs.qsortOrd |> margeRanges
+
 /-- TODO: the 2nd arg should be `Array Range`. -/
 def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Int) : Array Int :=
   assert! set.size < 1000000
