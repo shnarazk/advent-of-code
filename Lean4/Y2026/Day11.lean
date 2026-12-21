@@ -67,12 +67,35 @@ def Inst.exec (self : Inst) (a : Int) : Int :=
   | Inst.Sub a1 a2 none => a1.fetch a - a2.fetch a
   | Inst.Sub a1 a2 (some c) => if c.check a then a1.fetch a - a2.fetch a else a
 
-/-- The input data. -/
-structure Input where
-deriving BEq, Hashable, Repr
+def Inst.preimage (self : Inst) (set : Array Int) : Array Int :=
+  assert! set.size < 1000000
+  match self with
+  | Inst.Add Arg.Acc (Arg.Lit n) none => set.map (fun k ↦ k - n)
+  | Inst.Add Arg.Acc (Arg.Lit n) (some c) =>
+    set.map (fun k ↦ (k, (k - n)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | Inst.Add (Arg.Lit n) Arg.Acc none =>
+    set.map (fun k ↦ k - n)
+  | Inst.Add (Arg.Lit n) Arg.Acc (some c) =>
+    set.map (fun k ↦ (k, (k - n)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | Inst.Sub Arg.Acc (Arg.Lit n) none =>
+    set.map (fun k ↦ n + k)
+  | Inst.Sub Arg.Acc (Arg.Lit n) (some c) =>
+    set.map (fun k ↦ (k, (n + k)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | Inst.Sub (Arg.Lit n) Arg.Acc none =>
+    set.map (fun k ↦ n - k)
+  | Inst.Sub (Arg.Lit n) Arg.Acc (some c) =>
+    set.map (fun k ↦ (k, (n - k)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | _ => set
 
-instance : ToString Input where
-  toString _ := s!""
+#eval (Inst.Sub Arg.Acc (Arg.Lit 4) (some (Order.GT 10))).preimage #[7]
 
 namespace parser
 
@@ -110,9 +133,6 @@ def parse_inst : Parser Inst := do (attempt parse_inst_with_cond) <|> parse_inst
 
 def parse : String → Option (Array Inst) := AoCParser.parse (separated parse_inst eol)
 
--- #eval parse "acc = acc + 4" -- == some 123
--- #eval parse "acc = 2109 - acc if acc > 1055" -- == some 123
-
 end parser
 
 namespace Part1
@@ -123,7 +143,8 @@ end Part1
 
 namespace Part2
 
-def solve (_ : Array Inst) : Nat := Id.run do 0
+def solve (vec : Array Inst) : Int :=
+  vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[2026] |>.size
 
 end Part2
 
