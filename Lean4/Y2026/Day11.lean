@@ -67,36 +67,6 @@ def Inst.exec (self : Inst) (a : Int) : Int :=
   | Inst.Sub a1 a2 none => a1.fetch a - a2.fetch a
   | Inst.Sub a1 a2 (some c) => if c.check a then a1.fetch a - a2.fetch a else a
 
-def Inst.preimage (self : Inst) (set : Array Int) : Array Int :=
-  assert! set.size < 1000000
-  match self with
-  | Inst.Add Arg.Acc (Arg.Lit n) none => set.map (fun k ↦ k - n)
-  | Inst.Add Arg.Acc (Arg.Lit n) (some c) =>
-    set.map (fun k ↦ (k, (k - n)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | Inst.Add (Arg.Lit n) Arg.Acc none =>
-    set.map (fun k ↦ k - n)
-  | Inst.Add (Arg.Lit n) Arg.Acc (some c) =>
-    set.map (fun k ↦ (k, (k - n)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | Inst.Sub Arg.Acc (Arg.Lit n) none =>
-    set.map (fun k ↦ n + k)
-  | Inst.Sub Arg.Acc (Arg.Lit n) (some c) =>
-    set.map (fun k ↦ (k, (n + k)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | Inst.Sub (Arg.Lit n) Arg.Acc none =>
-    set.map (fun k ↦ n - k)
-  | Inst.Sub (Arg.Lit n) Arg.Acc (some c) =>
-    set.map (fun k ↦ (k, (n - k)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | _ => set
-
-#eval (Inst.Sub Arg.Acc (Arg.Lit 4) (some (Order.GT 10))).preimage #[7]
-
 namespace parser
 
 open WinnowParsers
@@ -142,6 +112,48 @@ def solve (vec : Array Inst) : Int := vec.iter.fold (fun acc inst ↦ inst.exec 
 end Part1
 
 namespace Part2
+
+/--
+We need to keep solutions as a collection of ranges which has or does not have boundaries.
+Because the number of solution is very huge.
+-/
+structure Range where
+  startAt : Option Int
+  endAt : Option Int
+
+instance : Inhabited Range where
+  default := ⟨none, none⟩
+
+/-- TODO: the 2nd arg should be `Array Range`. -/
+def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Int) : Array Int :=
+  assert! set.size < 1000000
+  match self with
+  | Inst.Add Arg.Acc (Arg.Lit n) none => set.map (fun k ↦ k - n)
+  | Inst.Add Arg.Acc (Arg.Lit n) (some c) =>
+    set.map (fun k ↦ (k, (k - n)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | Inst.Add (Arg.Lit n) Arg.Acc none =>
+    set.map (fun k ↦ k - n)
+  | Inst.Add (Arg.Lit n) Arg.Acc (some c) =>
+    set.map (fun k ↦ (k, (k - n)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | Inst.Sub Arg.Acc (Arg.Lit n) none =>
+    set.map (fun k ↦ n + k)
+  | Inst.Sub Arg.Acc (Arg.Lit n) (some c) =>
+    set.map (fun k ↦ (k, (n + k)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | Inst.Sub (Arg.Lit n) Arg.Acc none =>
+    set.map (fun k ↦ n - k)
+  | Inst.Sub (Arg.Lit n) Arg.Acc (some c) =>
+    set.map (fun k ↦ (k, (n - k)))
+      |>.flatMap (fun a ↦
+        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | _ => set
+
+#guard (Inst.Sub Arg.Acc (Arg.Lit 4) (some (Order.GT 10))).preimage #[7] == #[7, 11]
 
 def solve (vec : Array Inst) : Int :=
   vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[2026] |>.size
