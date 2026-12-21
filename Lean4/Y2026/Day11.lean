@@ -24,10 +24,20 @@ instance : ToString Arg where
     | Arg.Acc => s!"acc"
     | Arg.Lit n => s!"{n}"
 
+def Arg.fetch (self : Arg) (a : Int) : Int :=
+  match self with
+  | Arg.Acc => a
+  | Arg.Lit n => n
+
 inductive Order where
   | LT (a : Int)
   | GT (a : Int)
 deriving BEq, Hashable, Repr
+
+def Order.check (self : Order) (a : Int) : Bool :=
+  match self with
+  | Order.LT a1 => a < a1
+  | Order.GT a1 => a > a1
 
 instance : ToString Order where
   toString ord :=
@@ -49,6 +59,13 @@ instance : ToString Inst where
     | Inst.Sub a b (some c) => s!"{a} - {b} {c}"
 
 #guard s!"{Inst.Add Arg.Acc (Arg.Lit 42) (some (Order.LT 8))}" == "acc + 42 if acc < 8"
+
+def Inst.exec (self : Inst) (a : Int) : Int :=
+  match self with
+  | Inst.Add a1 a2 none => a1.fetch a + a2.fetch a
+  | Inst.Add a1 a2 (some c) => if c.check a then a1.fetch a + a2.fetch a else a
+  | Inst.Sub a1 a2 none => a1.fetch a - a2.fetch a
+  | Inst.Sub a1 a2 (some c) => if c.check a then a1.fetch a - a2.fetch a else a
 
 /-- The input data. -/
 structure Input where
@@ -100,7 +117,7 @@ end parser
 
 namespace Part1
 
-def solve (_ : Array Inst) : Nat := Id.run do 0
+def solve (vec : Array Inst) : Int := vec.iter.fold (fun acc inst ↦ inst.exec acc) 2026
 
 end Part1
 
@@ -110,8 +127,6 @@ def solve (_ : Array Inst) : Nat := Id.run do 0
 
 end Part2
 
-public def solve :=
-  AocProblem.config 2026 11 ((CiCL.T dbg (fun data ↦ s!"parsed as {data.getD #[]}")) ∘ parser.parse)
-    Part1.solve Part2.solve
+public def solve := AocProblem.config 2026 11 parser.parse Part1.solve Part2.solve
 
 end Y2026.Day11
