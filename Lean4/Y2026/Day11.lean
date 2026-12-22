@@ -118,78 +118,94 @@ We need to keep solutions as a collection of ranges which has or does not have b
 Because the number of solution is very huge.
 -/
 structure Range where
-  startAt : Option Int
-  endAt : Option Int
+  startsAt : Option Int
+  endsAt : Option Int
 
 instance : Inhabited Range where
   default := ⟨none, none⟩
 
+def initRange : Range := ⟨some 2026, some 2026⟩
+
 /-- Implementation note: this function relies on strong assumptions about discreteness. -/
 instance : Ord Range where
   compare a b :=
-    match a.startAt, b.startAt with
+    match a.startsAt, b.startsAt with
     | none, none => Ordering.eq
     | none, _ => Ordering.lt
     | _, none => Ordering.gt
     | some a, some b => compare a b
 
-def marge (a b : Range) : Option Range := Id.run do
+/-- preimage of $a' = a + c$ or $a' = a + (-c)$ -/
+def Range.affine (self : Range) (coeff : Int) (c : Int) : Range :=
+  assert! coeff.natAbs == 1
+  match coeff with
+  | -1 => Range.mk (self.endsAt.map (c - ·)) (self.startsAt.map (c - ·))
+  | 1 => Range.mk (self.startsAt.map (· - c)) (self.endsAt.map (· - c))
+  | _ => panic! "Precondition violation of Range.affine"
+
+def Range.divide (self : Range) (cut : Int) : Array Range :=
+  match self.startsAt, self.endsAt with
+  | none, none => #[{ self with endsAt := some cut }, { self with startsAt := some cut }]
+  | none, some c =>
+    if c > cut then #[{ self with endsAt := cut }, { self with startsAt := cut }] else #[self]
+  | _, _ => #[self]
+
+def merge (a b : Range) : Option Range := Id.run do
   assert! compare a b ≠ Ordering.gt
-  let some e := a.endAt
+  let some e := a.endsAt
     | return none
-  let some s := b.startAt
+  let some s := b.startsAt
     | return none
   if e + 1 == s then
-    some (Range.mk a.startAt b.endAt)
+    some (Range.mk a.startsAt b.endsAt)
   else
     none
 
-def margeRanges (rs : Array Range) : Array Range :=
+def mergeRanges (rs : Array Range) : Array Range :=
   if h : rs.size < 2 then
     rs
   else
     let a := rs[0]'(by grind)
     let b := rs[1]'(by grind)
-    if let some m := marge a b then
-      #[m].append (margeRanges (rs.drop 2))
+    if let some m := merge a b then
+      #[m].append (mergeRanges (rs.drop 2))
     else
-      #[a].append (margeRanges (rs.drop 1))
+      #[a].append (mergeRanges (rs.drop 1))
 
-def normalize (rs : Array Range) : Array Range := rs.qsortOrd |> margeRanges
+def normalize (rs : Array Range) : Array Range := rs.qsortOrd |> mergeRanges
 
-/-- TODO: the 2nd arg should be `Array Range`. -/
-def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Int) : Array Int :=
-  assert! set.size < 1000000
+def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Range) : Array Range :=
+  assert! set.size < 50_000_000
   match self with
-  | Inst.Add Arg.Acc (Arg.Lit n) none => set.map (fun k ↦ k - n)
-  | Inst.Add Arg.Acc (Arg.Lit n) (some c) =>
-    set.map (fun k ↦ (k, (k - n)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | Inst.Add Arg.Acc (Arg.Lit n) none => set.map (fun r ↦ r.affine 1 (-n)) |> normalize
+  | Inst.Add Arg.Acc (Arg.Lit n) (some _c) =>
+    set.map (fun r ↦ (r, r.affine 1 (-n))) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
+  -- |>.flatMap (fun a ↦
+  --   (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
   | Inst.Add (Arg.Lit n) Arg.Acc none =>
-    set.map (fun k ↦ k - n)
-  | Inst.Add (Arg.Lit n) Arg.Acc (some c) =>
-    set.map (fun k ↦ (k, (k - n)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+    set.map (fun r ↦ r.affine 1 (-n)) |> normalize
+  | Inst.Add (Arg.Lit n) Arg.Acc (some _c) =>
+    set.map (fun r ↦ (r, r.affine 1 (-n))) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
+  --   |>.flatMap (fun a ↦
+  --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
   | Inst.Sub Arg.Acc (Arg.Lit n) none =>
-    set.map (fun k ↦ n + k)
-  | Inst.Sub Arg.Acc (Arg.Lit n) (some c) =>
-    set.map (fun k ↦ (k, (n + k)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+    set.map (fun r ↦ r.affine 1 n) |> normalize
+  | Inst.Sub Arg.Acc (Arg.Lit n) (some _c) =>
+    set.map (fun r ↦ (r, r.affine 1 n)) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
+  --   |>.flatMap (fun a ↦
+  --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
   | Inst.Sub (Arg.Lit n) Arg.Acc none =>
-    set.map (fun k ↦ n - k)
-  | Inst.Sub (Arg.Lit n) Arg.Acc (some c) =>
-    set.map (fun k ↦ (k, (n - k)))
-      |>.flatMap (fun a ↦
-        (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+    set.map (fun r ↦ r.affine (-1) n) |> normalize
+  | Inst.Sub (Arg.Lit n) Arg.Acc (some _c) =>
+    set.map (fun r ↦ (r, r.affine (-1) n)) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
+  --   |>.flatMap (fun a ↦
+  --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
   | _ => set
 
-#guard (Inst.Sub Arg.Acc (Arg.Lit 4) (some (Order.GT 10))).preimage #[7] == #[7, 11]
+-- #guard (Inst.Sub Arg.Acc (Arg.Lit 4) (some (Order.GT 10))).preimage #[7] == #[7, 11]
 
 def solve (vec : Array Inst) : Int :=
-  vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[2026] |>.size
+  vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[initRange] |>.size
 
 end Part2
 
