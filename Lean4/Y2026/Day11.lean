@@ -14,58 +14,58 @@ namespace Y2026.Day11
 open Std
 
 inductive Arg where
-  | Acc
-  | Lit (n : Int)
+  | acc
+  | lit (n : Int)
 deriving BEq, Hashable, Repr
 
 instance : ToString Arg where
   toString arg :=
     match arg with
-    | Arg.Acc => s!"acc"
-    | Arg.Lit n => s!"{n}"
+    | .acc => s!"acc"
+    | .lit n => s!"{n}"
 
 def Arg.fetch (self : Arg) (a : Int) : Int :=
   match self with
-  | Arg.Acc => a
-  | Arg.Lit n => n
+  | .acc => a
+  | .lit n => n
 
 inductive Order where
-  | LT (a : Int)
-  | GT (a : Int)
+  | lt (a : Int)
+  | gt (a : Int)
 deriving BEq, Hashable, Repr
 
 def Order.check (self : Order) (a : Int) : Bool :=
   match self with
-  | Order.LT a1 => a < a1
-  | Order.GT a1 => a > a1
+  | .lt a1 => a < a1
+  | .gt a1 => a > a1
 
 instance : ToString Order where
   toString ord :=
     match ord with
-    | Order.LT a => s!"if acc < {a}"
-    | Order.GT a => s!"if acc > {a}"
+    | .lt a => s!"if acc < {a}"
+    | .gt a => s!"if acc > {a}"
 
 inductive Inst where
-  | Add (a b : Arg) (c : Option Order)
-  | Sub (a b : Arg) (c : Option Order)
+  | add (a b : Arg) (c : Option Order)
+  | sub (a b : Arg) (c : Option Order)
 deriving BEq, Hashable, Repr
 
 instance : ToString Inst where
   toString inst :=
     match inst with
-    | Inst.Add a b none => s!"{a} + {b}"
-    | Inst.Add a b (some c) => s!"{a} + {b} {c}"
-    | Inst.Sub a b none => s!"{a} - {b}"
-    | Inst.Sub a b (some c) => s!"{a} - {b} {c}"
+    | .add a b none => s!"{a} + {b}"
+    | .add a b (some c) => s!"{a} + {b} {c}"
+    | .sub a b none => s!"{a} - {b}"
+    | .sub a b (some c) => s!"{a} - {b} {c}"
 
-#guard s!"{Inst.Add Arg.Acc (Arg.Lit 42) (some (Order.LT 8))}" == "acc + 42 if acc < 8"
+#guard s!"{Inst.add .acc (.lit 42) (some (.lt 8))}" == "acc + 42 if acc < 8"
 
 def Inst.exec (self : Inst) (a : Int) : Int :=
   match self with
-  | Inst.Add a1 a2 none => a1.fetch a + a2.fetch a
-  | Inst.Add a1 a2 (some c) => if c.check a then a1.fetch a + a2.fetch a else a
-  | Inst.Sub a1 a2 none => a1.fetch a - a2.fetch a
-  | Inst.Sub a1 a2 (some c) => if c.check a then a1.fetch a - a2.fetch a else a
+  | .add a1 a2 none => a1.fetch a + a2.fetch a
+  | .add a1 a2 (some c) => if c.check a then a1.fetch a + a2.fetch a else a
+  | .sub a1 a2 none => a1.fetch a - a2.fetch a
+  | .sub a1 a2 (some c) => if c.check a then a1.fetch a - a2.fetch a else a
 
 namespace parser
 
@@ -74,30 +74,30 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parse_arg : Parser Arg := do
-  ((fun _ ↦ Arg.Acc) <$> pstring "acc") <|> ((fun n ↦ Arg.Lit n) <$> number_signed)
+  ((fun _ ↦ .acc) <$> pstring "acc") <|> ((fun n ↦ .lit n) <$> number_signed)
 
-#guard AoCParser.parse parse_arg "acc" == some Arg.Acc
-#guard AoCParser.parse parse_arg "-8" == some (Arg.Lit (-8))
+#guard AoCParser.parse parse_arg "acc" == some .acc
+#guard AoCParser.parse parse_arg "-8" == some (.lit (-8))
 
 def parse_condition : Parser Order := do
   let op ← pstring " if acc " *> ((pchar '<') <|> (pchar '>'))
   let arg ← pchar ' ' *> number_signed
-  return (if op == '<' then Order.LT else Order.GT) arg
+  return (if op == '<' then Order.lt else Order.gt) arg
 
-#guard AoCParser.parse parse_condition " if acc > 1055" == some (Order.GT 1055)
+#guard AoCParser.parse parse_condition " if acc > 1055" == some (.gt 1055)
 
 def parse_inst_no_cond : Parser Inst := do
   let arg1 ← pstring "acc = " *> parse_arg
   let op ← pchar ' ' *> (pchar '+' <|> pchar '-')
   let arg2 ← pchar ' ' *> parse_arg
-  return (if op == '+' then Inst.Add else Inst.Sub) arg1 arg2 none
+  return (if op == '+' then Inst.add else Inst.sub) arg1 arg2 none
 
 def parse_inst_with_cond : Parser Inst := do
   let arg1 ← pstring "acc = " *> parse_arg
   let op ← pchar ' ' *> (pchar '+' <|> pchar '-')
   let arg2 ← pchar ' ' *> parse_arg
   let cond ← parse_condition
-  return (if op == '+' then Inst.Add else Inst.Sub) arg1 arg2 cond
+  return (if op == '+' then Inst.add else Inst.sub) arg1 arg2 cond
 
 def parse_inst : Parser Inst := do (attempt parse_inst_with_cond) <|> parse_inst_no_cond
 
@@ -120,9 +120,13 @@ Because the number of solution is very huge.
 structure Range where
   lowerInclusive : Option Int
   upperExclusive : Option Int
+deriving BEq
 
 instance : Inhabited Range where
   default := ⟨none, none⟩
+
+instance : ToString Range where
+  toString r := s!"⟨{r.lowerInclusive}, {r.upperExclusive}⟩"
 
 def initRange : Range := ⟨some 2026, some 2026⟩
 
@@ -143,47 +147,51 @@ def Range.affine (self : Range) (coeff : Int) (c : Int) : Range :=
   | 1 => Range.mk (self.lowerInclusive.map (· - c)) (self.upperExclusive.map (· - c))
   | _ => panic! "Precondition violation of Range.affine"
 
-/-- divide a range by an Order and return `Option failed-side-range × Option holding-side-range` -/
+/--
+divide a range by an `Order` and return `Option failed-side-range × Option holding-side-range`
+-/
 def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
   match self.lowerInclusive, self.upperExclusive, cut with
-  | none, none, Order.LT n =>
+  | none, none, .lt n =>
     (some { self with lowerInclusive := some n }, some { self with upperExclusive := some n })
-  | none, none, Order.GT n =>
+  | none, none, .gt n =>
     (some { self with upperExclusive := some n }, some { self with lowerInclusive := some n })
-  | none, some c, Order.LT n =>
+  | none, some c, .lt n =>
     if c ≤ n then
       (none, some self)
     else
       (some { self with lowerInclusive := n }, some { self with upperExclusive := n })
-  | none, some c, Order.GT n =>
+  | none, some c, .gt n =>
     if c ≤ n then
       (some self, none)
     else (
       some { self with upperExclusive := n },
       some { self with lowerInclusive := n, upperExclusive := c }
     )
-  | some c, none, Order.LT n =>
+  | some c, none, .lt n =>
     if c ≤ n then (
       some { self with lowerInclusive := c, upperExclusive := n },
       some { self with lowerInclusive := n }
     )
     else
       (some self, none)
-  | some c, none, Order.GT n =>
+  | some c, none, .gt n =>
     if c ≤ n then
       (some { self with upperExclusive := n }, some { self with lowerInclusive := n })
     else
       (none, some self)
-  | some l, some u, Order.LT n =>
+  | some l, some u, .lt n =>
     match compare l n, compare n u with
     | Ordering.gt, _ => (some self, none)
     | _, Ordering.lt => (none, none) -- FIXME: divide
     | _, _ => (none, some self)
-  | some l, some u, Order.GT n =>
+  | some l, some u, .gt n =>
     match compare l n, compare n u with
     | Ordering.gt, _ => (none, some self)
     | _, Ordering.lt => (none, none) -- FIXME: divide
     | _, _ => (some self, none)
+
+#guard (Range.mk (some 1) (some 4)).divide (Order.gt 0) == (none, (some (⟨some 1, some 4⟩)))
 
 def merge (a b : Range) : Option Range := Id.run do
   assert! compare a b ≠ Ordering.gt
@@ -212,26 +220,26 @@ def normalize (rs : Array Range) : Array Range := rs.qsortOrd |> mergeRanges
 def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Range) : Array Range :=
   assert! set.size < 50_000_000
   match self with
-  | Inst.Add Arg.Acc (Arg.Lit n) none => set.map (fun r ↦ r.affine 1 (-n)) |> normalize
-  | Inst.Add Arg.Acc (Arg.Lit n) (some _c) =>
+  | .add .acc (.lit n) none => set.map (fun r ↦ r.affine 1 (-n)) |> normalize
+  | .add .acc (.lit n) (some _c) =>
     set.map (fun r ↦ (r, r.affine 1 (-n))) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
   -- |>.flatMap (fun a ↦
   --   (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | Inst.Add (Arg.Lit n) Arg.Acc none =>
+  | .add (.lit n) .acc none =>
     set.map (fun r ↦ r.affine 1 (-n)) |> normalize
-  | Inst.Add (Arg.Lit n) Arg.Acc (some _c) =>
+  | .add (.lit n) .acc (some _c) =>
     set.map (fun r ↦ (r, r.affine 1 (-n))) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
   --   |>.flatMap (fun a ↦
   --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | Inst.Sub Arg.Acc (Arg.Lit n) none =>
+  | .sub .acc (.lit n) none =>
     set.map (fun r ↦ r.affine 1 n) |> normalize
-  | Inst.Sub Arg.Acc (Arg.Lit n) (some _c) =>
+  | .sub .acc (.lit n) (some _c) =>
     set.map (fun r ↦ (r, r.affine 1 n)) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
   --   |>.flatMap (fun a ↦
   --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | Inst.Sub (Arg.Lit n) Arg.Acc none =>
+  | .sub (.lit n) .acc none =>
     set.map (fun r ↦ r.affine (-1) n) |> normalize
-  | Inst.Sub (Arg.Lit n) Arg.Acc (some _c) =>
+  | .sub (.lit n) .acc (some _c) =>
     set.map (fun r ↦ (r, r.affine (-1) n)) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
   --   |>.flatMap (fun a ↦
   --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
