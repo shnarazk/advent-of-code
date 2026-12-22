@@ -118,8 +118,8 @@ We need to keep solutions as a collection of ranges which has or does not have b
 Because the number of solution is very huge.
 -/
 structure Range where
-  startsAt : Option Int
-  endsAt : Option Int
+  lowerInclusive : Option Int
+  upperExclusive : Option Int
 
 instance : Inhabited Range where
   default := ⟨none, none⟩
@@ -129,7 +129,7 @@ def initRange : Range := ⟨some 2026, some 2026⟩
 /-- Implementation note: this function relies on strong assumptions about discreteness. -/
 instance : Ord Range where
   compare a b :=
-    match a.startsAt, b.startsAt with
+    match a.lowerInclusive, b.lowerInclusive with
     | none, none => Ordering.eq
     | none, _ => Ordering.lt
     | _, none => Ordering.gt
@@ -139,25 +139,60 @@ instance : Ord Range where
 def Range.affine (self : Range) (coeff : Int) (c : Int) : Range :=
   assert! coeff.natAbs == 1
   match coeff with
-  | -1 => Range.mk (self.endsAt.map (c - ·)) (self.startsAt.map (c - ·))
-  | 1 => Range.mk (self.startsAt.map (· - c)) (self.endsAt.map (· - c))
+  | -1 => Range.mk (self.upperExclusive.map (c - ·)) (self.lowerInclusive.map (c - ·))
+  | 1 => Range.mk (self.lowerInclusive.map (· - c)) (self.upperExclusive.map (· - c))
   | _ => panic! "Precondition violation of Range.affine"
 
-def Range.divide (self : Range) (cut : Int) : Array Range :=
-  match self.startsAt, self.endsAt with
-  | none, none => #[{ self with endsAt := some cut }, { self with startsAt := some cut }]
-  | none, some c =>
-    if c > cut then #[{ self with endsAt := cut }, { self with startsAt := cut }] else #[self]
-  | _, _ => #[self]
+/-- divide a range by an Order and return `Option failed-side-range × Option holding-side-range` -/
+def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
+  match self.lowerInclusive, self.upperExclusive, cut with
+  | none, none, Order.LT n =>
+    (some { self with lowerInclusive := some n }, some { self with upperExclusive := some n })
+  | none, none, Order.GT n =>
+    (some { self with upperExclusive := some n }, some { self with lowerInclusive := some n })
+  | none, some c, Order.LT n =>
+    if c ≤ n then
+      (none, some self)
+    else
+      (some { self with lowerInclusive := n }, some { self with upperExclusive := n })
+  | none, some c, Order.GT n =>
+    if c ≤ n then
+      (some self, none)
+    else (
+      some { self with upperExclusive := n },
+      some { self with lowerInclusive := n, upperExclusive := c }
+    )
+  | some c, none, Order.LT n =>
+    if c ≤ n then (
+      some { self with lowerInclusive := c, upperExclusive := n },
+      some { self with lowerInclusive := n }
+    )
+    else
+      (some self, none)
+  | some c, none, Order.GT n =>
+    if c ≤ n then
+      (some { self with upperExclusive := n }, some { self with lowerInclusive := n })
+    else
+      (none, some self)
+  | some l, some u, Order.LT n =>
+    match compare l n, compare n u with
+    | Ordering.gt, _ => (some self, none)
+    | _, Ordering.lt => (none, none) -- FIXME: divide
+    | _, _ => (none, some self)
+  | some l, some u, Order.GT n =>
+    match compare l n, compare n u with
+    | Ordering.gt, _ => (none, some self)
+    | _, Ordering.lt => (none, none) -- FIXME: divide
+    | _, _ => (some self, none)
 
 def merge (a b : Range) : Option Range := Id.run do
   assert! compare a b ≠ Ordering.gt
-  let some e := a.endsAt
+  let some e := a.upperExclusive
     | return none
-  let some s := b.startsAt
+  let some s := b.lowerInclusive
     | return none
   if e + 1 == s then
-    some (Range.mk a.startsAt b.endsAt)
+    some (Range.mk a.lowerInclusive b.upperExclusive)
   else
     none
 
