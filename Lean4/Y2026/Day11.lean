@@ -139,13 +139,21 @@ instance : Ord Range where
     | _, none => Ordering.gt
     | some a, some b => compare a b
 
-/-- preimage of $a' = a + c$ or $a' = a + (-c)$ -/
+/-- preimage of $a' = a + c$ or $a' = -a + c$ -/
 def Range.affine (self : Range) (coeff : Int) (c : Int) : Range :=
   assert! coeff.natAbs == 1
   match coeff with
   | -1 => Range.mk (self.upperExclusive.map (c - ·)) (self.lowerInclusive.map (c - ·))
   | 1 => Range.mk (self.lowerInclusive.map (· - c)) (self.upperExclusive.map (· - c))
   | _ => panic! "Precondition violation of Range.affine"
+
+#guard (Range.mk (some 7) (some 7)).affine 1 4 == ⟨some 3, some 3⟩
+#guard (Range.mk (some 7) (some 7)).affine (-1) 4 == ⟨some (-3), some (-3)⟩
+
+def Range.sum (self : Range) : Int :=
+  (self.lowerInclusive.getD 0...self.upperExclusive.getD 0).iter.fold (· + ·) 0
+
+#guard (Range.mk (some 2) (some 6)).sum == 2 + 3 + 4 + 5
 
 /--
 divide a range by an `Order` and return `Option failed-side-range × Option holding-side-range`
@@ -175,7 +183,7 @@ def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
     )
     else
       (some self, none)
-  | some c, none, .gt n =>
+  | some c, none, .gt n => -- Be careful, `< n ↔ ≤ n + 1`
     if c ≤ n then
       (some { self with upperExclusive := n }, some { self with lowerInclusive := n })
     else
@@ -183,15 +191,23 @@ def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
   | some l, some u, .lt n =>
     match compare l n, compare n u with
     | Ordering.gt, _ => (some self, none)
-    | _, Ordering.lt => (none, none) -- FIXME: divide
+    | _, Ordering.lt =>
+      (some { self with lowerInclusive := some n }, some { self with upperExclusive := some n })
     | _, _ => (none, some self)
   | some l, some u, .gt n =>
     match compare l n, compare n u with
     | Ordering.gt, _ => (none, some self)
-    | _, Ordering.lt => (none, none) -- FIXME: divide
+    | _, Ordering.lt => (
+      some { self with upperExclusive := some (n + 1) },
+      some { self with lowerInclusive := some (n + 1) }
+    )
     | _, _ => (some self, none)
 
-#guard (Range.mk (some 1) (some 4)).divide (Order.gt 0) == (none, (some (⟨some 1, some 4⟩)))
+#guard (Range.mk (some 1) (some 4)).divide (Order.gt 0) == (none, some ⟨some 1, some 4⟩)
+#guard (Range.mk (some 1) (some 4)).divide (Order.lt 2)
+  == (some ⟨some 2, some 4⟩, some ⟨some 1, some 2⟩)
+#guard (Range.mk (some 1) (some 4)).divide (Order.gt 2)
+  == (some ⟨some 1, some 3⟩, some ⟨some 3, some 4⟩)
 
 def merge (a b : Range) : Option Range := Id.run do
   assert! compare a b ≠ Ordering.gt
@@ -217,35 +233,28 @@ def mergeRanges (rs : Array Range) : Array Range :=
 
 def normalize (rs : Array Range) : Array Range := rs.qsortOrd |> mergeRanges
 
+-- #eval #[some 1, none, some 3].flatMap (·.toArray)
+
 def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Range) : Array Range :=
   assert! set.size < 50_000_000
+  let shift (coef diff : Int) : Array Range := set.map (fun r ↦ r.affine coef diff) |> normalize
+  let pipeline (coef diff : Int) (c : Order) : Array Range :=
+    set.map (fun r ↦ (r.divide c |>.fst, r.affine coef diff |>.divide c |>.snd))
+      |>.flatMap (fun p ↦ #[p.fst, p.snd].flatMap (·.toArray))
+      |> normalize
   match self with
-  | .add .acc (.lit n) none => set.map (fun r ↦ r.affine 1 (-n)) |> normalize
-  | .add .acc (.lit n) (some _c) =>
-    set.map (fun r ↦ (r, r.affine 1 (-n))) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
-  -- |>.flatMap (fun a ↦
-  --   (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | .add (.lit n) .acc none =>
-    set.map (fun r ↦ r.affine 1 (-n)) |> normalize
-  | .add (.lit n) .acc (some _c) =>
-    set.map (fun r ↦ (r, r.affine 1 (-n))) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
-  --   |>.flatMap (fun a ↦
-  --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | .sub .acc (.lit n) none =>
-    set.map (fun r ↦ r.affine 1 n) |> normalize
-  | .sub .acc (.lit n) (some _c) =>
-    set.map (fun r ↦ (r, r.affine 1 n)) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
-  --   |>.flatMap (fun a ↦
-  --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
-  | .sub (.lit n) .acc none =>
-    set.map (fun r ↦ r.affine (-1) n) |> normalize
-  | .sub (.lit n) .acc (some _c) =>
-    set.map (fun r ↦ (r, r.affine (-1) n)) |>.flatMap (fun p ↦ #[p.fst]) |> normalize
-  --   |>.flatMap (fun a ↦
-  --     (if ! c.check a.fst then #[a.fst] else #[]) ++ (if c.check a.snd then #[a.snd] else #[]))
+  | .add .acc (.lit n) none => shift 1 n
+  | .add .acc (.lit n) (some c) => pipeline 1 n c
+  | .add (.lit n) .acc none => shift 1 n
+  | .add (.lit n) .acc (some c) => pipeline 1 n c
+  | .sub .acc (.lit n) none => shift 1 (-n)
+  | .sub .acc (.lit n) (some c) => pipeline 1 (-n) c
+  | .sub (.lit n) .acc none => shift (-1) (-n)
+  | .sub (.lit n) .acc (some c) => pipeline (-1) (-n) c
   | _ => set
 
--- #guard (Inst.Sub Arg.Acc (Arg.Lit 4) (some (Order.GT 10))).preimage #[7] == #[7, 11]
+#guard (Inst.sub .acc (.lit 4) (some (Order.gt 10))).preimage #[⟨some 7, some 7⟩]
+  == #[⟨some 7, some 7⟩, ⟨some 11, some 11⟩]
 
 def solve (vec : Array Inst) : Int :=
   vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[initRange] |>.size
