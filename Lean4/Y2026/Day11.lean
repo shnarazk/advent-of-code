@@ -199,7 +199,7 @@ def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
 #guard (Range.mk (some 1) (some 4)).divide (Order.gt 2)
   == (some ⟨some 1, some 2⟩, some ⟨some 3, some 4⟩)
 
-def Range.unholdingSideOf (self : Range) (cut : Order) : Option Range :=
+def Range.nonHoldingSideFor (self : Range) (cut : Order) : Option Range :=
   match self.lower, self.upper, cut with
   | none, none, .lt n => some { self with lower := some n }
   | none, none, .gt n => some { self with upper := some n }
@@ -234,7 +234,7 @@ def Range.unholdingSideOf (self : Range) (cut : Order) : Option Range :=
     | _, true => some self
     | _, _ => some { self with upper := some n }
 
-def Range.holdingSideOf (self : Range) (cut : Order) : Option Range :=
+def Range.holdingSideFor (self : Range) (cut : Order) : Option Range :=
   match self.lower, self.upper, cut with
   | none, none, .lt n => some { self with upper := some n }
   | none, none, .gt n => some { self with lower := some n }
@@ -302,7 +302,7 @@ def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Range) : Array R
   let shift (coef diff : Int) : Array Range := set.map (fun r ↦ r.affine coef diff) |> normalize
   let branch (coef diff : Int) (c : Order) : Array Range :=
     set.flatMap (fun r ↦
-        #[r.unholdingSideOf c, r.affine coef diff |>.holdingSideOf c].flatMap (·.toArray))
+        #[r.nonHoldingSideFor c, r.affine coef diff |>.holdingSideFor c].flatMap (·.toArray))
       |> normalize
   match self with
   | .add .acc (.lit n) none => shift 1 n
