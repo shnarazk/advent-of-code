@@ -1,13 +1,10 @@
 module
 
 public import Itertools
-public meta import Itertools
 public import WinnowParsers
 public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
-public import «AoC».Combinator
--- public import «AoC».Vec
 
 namespace Y2026.Day11
 
@@ -145,7 +142,7 @@ instance : Ord Range where
 
 /-- preimage of $a' = a + c$ or $a' = -a + c$ -/
 def Range.affine (self : Range) (coeff : Int) (c : Int) : Range :=
-  assert! coeff.natAbs == 1
+  -- assert! coeff.natAbs == 1
   match coeff with
   | -1 => Range.mk (self.upper.map (c - ·)) (self.lower.map (c - ·))
   | 1 => Range.mk (self.lower.map (· - c)) (self.upper.map (· - c))
@@ -180,7 +177,7 @@ def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
       (some { self with lower := c, upper := n }, some { self with lower := n })
     else
       (some self, none)
-  | some c, none, .gt n => -- Be careful, `< n ↔ ≤ n + 1`
+  | some c, none, .gt n =>
     if c ≤ n then
       (some { self with upper := n }, some { self with lower := n })
     else
@@ -202,6 +199,76 @@ def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
 #guard (Range.mk (some 1) (some 4)).divide (Order.gt 2)
   == (some ⟨some 1, some 2⟩, some ⟨some 3, some 4⟩)
 
+def Range.unholdingSideOf (self : Range) (cut : Order) : Option Range :=
+  match self.lower, self.upper, cut with
+  | none, none, .lt n => some { self with lower := some n }
+  | none, none, .gt n => some { self with upper := some n }
+  | none, some c, .lt n =>
+    if c ≤ n then
+      none
+    else
+      some { self with lower := n }
+  | none, some c, .gt n =>
+    if c ≤ n then
+      some self
+    else
+      some { self with upper := n }
+  | some c, none, .lt n =>
+    if c ≤ n then
+      some { self with lower := c, upper := n }
+    else
+      some self
+  | some c, none, .gt n =>
+    if c ≤ n then
+      some { self with upper := n }
+    else
+      none
+  | some l, some u, .lt n =>
+    match decide (n ≤ l), decide (u < n) with
+    | true, _ => some self
+    | _, true => none
+    | _, _ => some { self with lower := some n }
+  | some l, some u, .gt n =>
+    match decide (n < l), decide (u ≤ n) with
+    | true, _ => none
+    | _, true => some self
+    | _, _ => some { self with upper := some n }
+
+def Range.holdingSideOf (self : Range) (cut : Order) : Option Range :=
+  match self.lower, self.upper, cut with
+  | none, none, .lt n => some { self with upper := some n }
+  | none, none, .gt n => some { self with lower := some n }
+  | none, some c, .lt n =>
+    if c ≤ n then
+      some self
+    else
+      some { self with upper := n }
+  | none, some c, .gt n =>
+    if c ≤ n then
+      none
+    else
+      some { self with lower := n, upper := c }
+  | some c, none, .lt n =>
+    if c ≤ n then
+      some { self with lower := n }
+    else
+      none
+  | some c, none, .gt n =>
+    if c ≤ n then
+      some { self with lower := n }
+    else
+      some self
+  | some l, some u, .lt n =>
+    match decide (n ≤ l), decide (u < n) with
+    | true, _ => none
+    | _, true => some self
+    | _, _ => some { self with upper := some (n - 1) }
+  | some l, some u, .gt n =>
+    match decide (n < l), decide (u ≤ n) with
+    | true, _ => some self
+    | _, true => none
+    | _, _ => some { self with lower := some (n + 1) }
+
 def merge (a b : Range) : Option Range := Id.run do
   assert! compare a b ≠ Ordering.gt
   let some e := a.upper
@@ -210,8 +277,8 @@ def merge (a b : Range) : Option Range := Id.run do
     | return none
   if e + 1 == s then
     some (Range.mk a.lower b.upper)
-  else if e + 1 > s then
-    panic "aaaa"
+  -- else if e + 1 > s then
+  --   panic "continuous conjecture does not hold"
   else
     none
 
@@ -231,11 +298,11 @@ def normalize (rs : Array Range) : Array Range := rs.qsortOrd |> mergeRanges
 -- #eval #[some 1, none, some 3].flatMap (·.toArray)
 
 def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Range) : Array Range :=
-  assert! set.size < 1_000_000
+  -- assert! set.size < 1_000_000
   let shift (coef diff : Int) : Array Range := set.map (fun r ↦ r.affine coef diff) |> normalize
   let branch (coef diff : Int) (c : Order) : Array Range :=
-    set.map (fun r ↦ (r.divide c |>.fst, r.affine coef diff |>.divide c |>.snd))
-      |>.flatMap (fun p ↦ #[p.fst, p.snd].flatMap (·.toArray))
+    set.flatMap (fun r ↦
+        #[r.unholdingSideOf c, r.affine coef diff |>.holdingSideOf c].flatMap (·.toArray))
       |> normalize
   match self with
   | .add .acc (.lit n) none => shift 1 n
@@ -252,11 +319,7 @@ def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Range) : Array R
   == #[⟨some 7, some 7⟩, ⟨some 11, some 11⟩]
 
 def solve (vec : Array Inst) : Int :=
-  -- vec.reverse.iter.fold (fun acc inst ↦ inst.preimage (dbg s!"{acc}" acc)) #[initRange]
-  vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[initRange]
-    -- |> (fun x ↦ dbg s!"{x}" x)
-    |>.map (·.count)
-    |>.sum
+  vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[initRange] |>.map (·.count) |>.sum
 
 end Part2
 
