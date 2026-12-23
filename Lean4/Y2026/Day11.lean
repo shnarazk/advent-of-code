@@ -118,22 +118,26 @@ We need to keep solutions as a collection of ranges which has or does not have b
 Because the number of solution is very huge.
 -/
 structure Range where
-  lowerInclusive : Option Int
-  upperExclusive : Option Int
+  /-- Closed lower endpoint -/
+  lower : Option Int
+  /-- Closed upper endpoint -/
+  upper : Option Int
 deriving BEq
 
 instance : Inhabited Range where
   default := ⟨none, none⟩
 
+def Range.isSingleton (self : Range) : Bool := self.lower == self.upper && self.lower.isSome
+
 instance : ToString Range where
-  toString r := s!"⟨{r.lowerInclusive}, {r.upperExclusive}⟩"
+  toString r := if r.isSingleton then s!"⟨{r.lower.get!}⟩" else s!"⟨{r.lower}, {r.upper}⟩"
 
 def initRange : Range := ⟨some 2026, some 2026⟩
 
 /-- Implementation note: this function relies on strong assumptions about discreteness. -/
 instance : Ord Range where
   compare a b :=
-    match a.lowerInclusive, b.lowerInclusive with
+    match a.lower, b.lower with
     | none, none => Ordering.eq
     | none, _ => Ordering.lt
     | _, none => Ordering.gt
@@ -143,80 +147,71 @@ instance : Ord Range where
 def Range.affine (self : Range) (coeff : Int) (c : Int) : Range :=
   assert! coeff.natAbs == 1
   match coeff with
-  | -1 => Range.mk (self.upperExclusive.map (c - ·)) (self.lowerInclusive.map (c - ·))
-  | 1 => Range.mk (self.lowerInclusive.map (· - c)) (self.upperExclusive.map (· - c))
+  | -1 => Range.mk (self.upper.map (c - ·)) (self.lower.map (c - ·))
+  | 1 => Range.mk (self.lower.map (· - c)) (self.upper.map (· - c))
   | _ => panic! "Precondition violation of Range.affine"
 
 #guard (Range.mk (some 7) (some 7)).affine 1 4 == ⟨some 3, some 3⟩
 #guard (Range.mk (some 7) (some 7)).affine (-1) 4 == ⟨some (-3), some (-3)⟩
 
-def Range.sum (self : Range) : Int :=
-  (self.lowerInclusive.getD 0...self.upperExclusive.getD 0).iter.fold (· + ·) 0
+def Range.count (self : Range) : Int := self.upper.getD 0 - self.lower.getD 0 + 1
 
-#guard (Range.mk (some 2) (some 6)).sum == 2 + 3 + 4 + 5
+#guard (Range.mk (some 2) (some 6)).count == 5
 
 /--
 divide a range by an `Order` and return `Option failed-side-range × Option holding-side-range`
 -/
 def Range.divide (self : Range) (cut : Order) : Option Range × Option Range :=
-  match self.lowerInclusive, self.upperExclusive, cut with
-  | none, none, .lt n =>
-    (some { self with lowerInclusive := some n }, some { self with upperExclusive := some n })
-  | none, none, .gt n =>
-    (some { self with upperExclusive := some n }, some { self with lowerInclusive := some n })
+  match self.lower, self.upper, cut with
+  | none, none, .lt n => (some { self with lower := some n }, some { self with upper := some n })
+  | none, none, .gt n => (some { self with upper := some n }, some { self with lower := some n })
   | none, some c, .lt n =>
     if c ≤ n then
       (none, some self)
     else
-      (some { self with lowerInclusive := n }, some { self with upperExclusive := n })
+      (some { self with lower := n }, some { self with upper := n })
   | none, some c, .gt n =>
     if c ≤ n then
       (some self, none)
-    else (
-      some { self with upperExclusive := n },
-      some { self with lowerInclusive := n, upperExclusive := c }
-    )
+    else
+      (some { self with upper := n }, some { self with lower := n, upper := c })
   | some c, none, .lt n =>
-    if c ≤ n then (
-      some { self with lowerInclusive := c, upperExclusive := n },
-      some { self with lowerInclusive := n }
-    )
+    if c ≤ n then
+      (some { self with lower := c, upper := n }, some { self with lower := n })
     else
       (some self, none)
   | some c, none, .gt n => -- Be careful, `< n ↔ ≤ n + 1`
     if c ≤ n then
-      (some { self with upperExclusive := n }, some { self with lowerInclusive := n })
+      (some { self with upper := n }, some { self with lower := n })
     else
       (none, some self)
   | some l, some u, .lt n =>
-    match compare l n, compare n u with
-    | Ordering.gt, _ => (some self, none)
-    | _, Ordering.lt =>
-      (some { self with lowerInclusive := some n }, some { self with upperExclusive := some n })
-    | _, _ => (none, some self)
+    match decide (n ≤ l), decide (u < n) with
+    | true, _ => (some self, none)
+    | _, true => (none, some self)
+    | _, _ => (some { self with lower := some n }, some { self with upper := some (n - 1) })
   | some l, some u, .gt n =>
-    match compare l n, compare n u with
-    | Ordering.gt, _ => (none, some self)
-    | _, Ordering.lt => (
-      some { self with upperExclusive := some (n + 1) },
-      some { self with lowerInclusive := some (n + 1) }
-    )
-    | _, _ => (some self, none)
+    match decide (n < l), decide (u ≤ n) with
+    | true, _ => (none, some self)
+    | _, true => (some self, none)
+    | _, _ => (some { self with upper := some n }, some { self with lower := some (n + 1) })
 
 #guard (Range.mk (some 1) (some 4)).divide (Order.gt 0) == (none, some ⟨some 1, some 4⟩)
 #guard (Range.mk (some 1) (some 4)).divide (Order.lt 2)
-  == (some ⟨some 2, some 4⟩, some ⟨some 1, some 2⟩)
+  == (some ⟨some 2, some 4⟩, some ⟨some 1, some 1⟩)
 #guard (Range.mk (some 1) (some 4)).divide (Order.gt 2)
-  == (some ⟨some 1, some 3⟩, some ⟨some 3, some 4⟩)
+  == (some ⟨some 1, some 2⟩, some ⟨some 3, some 4⟩)
 
 def merge (a b : Range) : Option Range := Id.run do
   assert! compare a b ≠ Ordering.gt
-  let some e := a.upperExclusive
+  let some e := a.upper
     | return none
-  let some s := b.lowerInclusive
+  let some s := b.lower
     | return none
   if e + 1 == s then
-    some (Range.mk a.lowerInclusive b.upperExclusive)
+    some (Range.mk a.lower b.upper)
+  else if e + 1 > s then
+    panic "aaaa"
   else
     none
 
@@ -227,7 +222,7 @@ def mergeRanges (rs : Array Range) : Array Range :=
     let a := rs[0]'(by grind)
     let b := rs[1]'(by grind)
     if let some m := merge a b then
-      #[m].append (mergeRanges (rs.drop 2))
+      mergeRanges (#[m].append (rs.drop 2))
     else
       #[a].append (mergeRanges (rs.drop 1))
 
@@ -236,28 +231,32 @@ def normalize (rs : Array Range) : Array Range := rs.qsortOrd |> mergeRanges
 -- #eval #[some 1, none, some 3].flatMap (·.toArray)
 
 def _root_.Y2026.Day11.Inst.preimage (self : Inst) (set : Array Range) : Array Range :=
-  assert! set.size < 50_000_000
+  assert! set.size < 1_000_000
   let shift (coef diff : Int) : Array Range := set.map (fun r ↦ r.affine coef diff) |> normalize
-  let pipeline (coef diff : Int) (c : Order) : Array Range :=
+  let branch (coef diff : Int) (c : Order) : Array Range :=
     set.map (fun r ↦ (r.divide c |>.fst, r.affine coef diff |>.divide c |>.snd))
       |>.flatMap (fun p ↦ #[p.fst, p.snd].flatMap (·.toArray))
       |> normalize
   match self with
   | .add .acc (.lit n) none => shift 1 n
-  | .add .acc (.lit n) (some c) => pipeline 1 n c
+  | .add .acc (.lit n) (some c) => branch 1 n c
   | .add (.lit n) .acc none => shift 1 n
-  | .add (.lit n) .acc (some c) => pipeline 1 n c
+  | .add (.lit n) .acc (some c) => branch 1 n c
   | .sub .acc (.lit n) none => shift 1 (-n)
-  | .sub .acc (.lit n) (some c) => pipeline 1 (-n) c
-  | .sub (.lit n) .acc none => shift (-1) (-n)
-  | .sub (.lit n) .acc (some c) => pipeline (-1) (-n) c
-  | _ => set
+  | .sub .acc (.lit n) (some c) => branch 1 (-n) c
+  | .sub (.lit n) .acc none => shift (-1) n
+  | .sub (.lit n) .acc (some c) => branch (-1) n c
+  | _ => panic "impossible Inst application"
 
 #guard (Inst.sub .acc (.lit 4) (some (Order.gt 10))).preimage #[⟨some 7, some 7⟩]
   == #[⟨some 7, some 7⟩, ⟨some 11, some 11⟩]
 
 def solve (vec : Array Inst) : Int :=
-  vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[initRange] |>.size
+  -- vec.reverse.iter.fold (fun acc inst ↦ inst.preimage (dbg s!"{acc}" acc)) #[initRange]
+  vec.reverse.iter.fold (fun acc inst ↦ inst.preimage acc) #[initRange]
+    -- |> (fun x ↦ dbg s!"{x}" x)
+    |>.map (·.count)
+    |>.sum
 
 end Part2
 
