@@ -218,14 +218,11 @@ impl Puzzle {
         while let Some(loc) = to_visit.pop_front() {
             let c = *cost.get(&loc).unwrap();
             for l in loc.iter4(&(self.height, self.width)) {
-                if self.map.get(&l).map_or_else(
-                    || false,
-                    |k| {
-                        [ENTRANCE, OPEN].contains(k)
-                            || (b'a' <= *k && *k <= b'z')
-                            || (b'A' <= *k && *k <= b'Z' && inventry.contains(&(*k + b'a' - b'A')))
-                    },
-                ) && !cost.contains_key(&l)
+                if self.map.get(&l).is_some_and(|k| {
+                    [ENTRANCE, OPEN].contains(k)
+                        || (b'a' <= *k && *k <= b'z')
+                        || (b'A' <= *k && *k <= b'Z' && inventry.contains(&(*k + b'a' - b'A')))
+                }) && !cost.contains_key(&l)
                 {
                     cost.insert(l, c + 1);
                     let k = self.map.get(&l).unwrap();
@@ -252,16 +249,13 @@ impl Puzzle {
         while let Some(loc) = to_visit.pop_front() {
             let c = *cost.get(&loc).unwrap();
             for l in loc.iter4(&(self.height, self.width)) {
-                if self.map.get(&l).map_or_else(
-                    || false,
-                    |k| {
-                        [b'0', b'1', b'2', b'3', OPEN].contains(k)
-                            || (b'a' <= *k && *k <= b'z')
-                            || (b'A' <= *k
-                                && *k <= b'Z'
-                                && inventry.iter().any(|v| v.contains(&(*k + b'a' - b'A'))))
-                    },
-                ) && !cost.contains_key(&l)
+                if self.map.get(&l).is_some_and(|k| {
+                    [b'0', b'1', b'2', b'3', OPEN].contains(k)
+                        || (b'a' <= *k && *k <= b'z')
+                        || (b'A' <= *k
+                            && *k <= b'Z'
+                            && inventry.iter().any(|v| v.contains(&(*k + b'a' - b'A'))))
+                }) && !cost.contains_key(&l)
                 {
                     cost.insert(l, c + 1);
                     let k = self.map.get(&l).unwrap();

@@ -1,10 +1,12 @@
 //! <https://adventofcode.com/2025/day/10>
 #[cfg(feature = "use_lp_solver")]
 use microlp::{ComparisonOp, OptimizationDirection, Problem, Variable};
+#[cfg(not(feature = "use_lp_solver"))]
+use std::cmp::Ordering;
 use {
     crate::framework::{AdventOfCode, ParseError, aoc},
     rayon::prelude::*,
-    std::{cmp::Ordering, collections::HashSet},
+    std::collections::HashSet,
 };
 
 type Spec = (Vec<bool>, Vec<Vec<usize>>, Vec<usize>);
@@ -97,7 +99,10 @@ impl AdventOfCode for Puzzle {
         self.line
             .par_iter()
             .enumerate()
-            .map(|(i, (_, buttons, goal))| {
+            .map(|(_, (_, buttons, goal))| {
+                #[cfg(feature = "use_lp_solver")]
+                let new = solve(buttons, goal);
+                #[cfg(not(feature = "use_lp_solver"))]
                 let new = solve2(i, buttons, goal);
                 // assert_eq!(solve(buttons, goal), new);
                 new
@@ -111,7 +116,7 @@ fn solve(buttons: &[Vec<usize>], goals: &[usize]) -> usize {
     let mut problem = Problem::new(OptimizationDirection::Minimize);
     let mut variables: Vec<Variable> = Vec::new();
     for _ in 0..buttons.len() {
-        let b = problem.add_integer_var(1.0, (0, i32::MAX));
+        let b = problem.add_integer_var(1.0, (0.0, f64::MAX));
         variables.push(b);
     }
     for (gi, g) in goals.iter().enumerate() {
@@ -134,6 +139,7 @@ fn solve(buttons: &[Vec<usize>], goals: &[usize]) -> usize {
         .sum::<usize>()
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 fn upper_limits(buttons: &[Vec<usize>], goal: &[usize]) -> Vec<usize> {
     buttons
         .iter()
@@ -141,6 +147,7 @@ fn upper_limits(buttons: &[Vec<usize>], goal: &[usize]) -> Vec<usize> {
         .collect::<Vec<usize>>()
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 fn lower_limits(buttons: &[Vec<usize>], goal: &[usize]) -> Vec<usize> {
     let mut affectors = vec![Vec::new(); goal.len()];
     for (button_id, targets) in buttons.iter().enumerate() {
@@ -157,6 +164,7 @@ fn lower_limits(buttons: &[Vec<usize>], goal: &[usize]) -> Vec<usize> {
     result
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 fn final_affectors(buttons: &[Vec<usize>], order: &[usize], num_lights: usize) -> Vec<Vec<usize>> {
     let mut last_affector: Vec<usize> = vec![0; num_lights];
     for button_id in order.iter() {
@@ -178,6 +186,7 @@ fn final_affectors(buttons: &[Vec<usize>], order: &[usize], num_lights: usize) -
 }
 
 /// TODO: add documentation
+#[cfg(not(feature = "use_lp_solver"))]
 fn make_distance_envelops(goal: &[usize], buttons: &[Vec<usize>]) -> Vec<Vec<bool>> {
     let mut matrix: Vec<Vec<bool>> = vec![vec![false; goal.len()]; goal.len()];
     for (l_id, _) in goal.iter().enumerate() {
@@ -192,6 +201,7 @@ fn make_distance_envelops(goal: &[usize], buttons: &[Vec<usize>]) -> Vec<Vec<boo
     matrix
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 fn compare(flips: &[u16], goal: &[u16]) -> Ordering {
     let mut ord = Ordering::Equal;
     for (f, g) in flips.iter().zip(goal.iter()) {
@@ -205,6 +215,7 @@ fn compare(flips: &[u16], goal: &[u16]) -> Ordering {
     ord
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 struct Setting {
     _id: usize,
     order_to_index: Vec<usize>,
@@ -218,6 +229,7 @@ struct Setting {
 /// Lower bound on the number of further button presses needed to reach `goal` from `state`.
 ///
 /// Each press raises a light by at most one, so the largest remaining deficit is admissible for A*-style pruning.
+#[cfg(not(feature = "use_lp_solver"))]
 fn remaining_lower_bound(
     limit: usize,
     light_state: &mut [u16],
@@ -254,6 +266,7 @@ fn remaining_lower_bound(
     count < limit
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 /// Reusable buffers for `solve2_rec`, allocated once per puzzle line.
 struct Scratch {
     /// toggle count per button; entries of levels not on the current path are 0
@@ -264,6 +277,7 @@ struct Scratch {
     bound: Vec<u16>,
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 /// level-1まで確定した部分解に対して one step展開する。
 fn solve2_rec(level: usize, best: &mut usize, setting: &Setting, scratch: &mut Scratch) {
     let Setting {
@@ -319,7 +333,8 @@ fn solve2_rec(level: usize, best: &mut usize, setting: &Setting, scratch: &mut S
                     continue;
                 }
                 scratch.bound.copy_from_slice(&light_flips);
-                if !remaining_lower_bound(*best - ans, &mut scratch.bound, goal, distance_envelove) {
+                if !remaining_lower_bound(*best - ans, &mut scratch.bound, goal, distance_envelove)
+                {
                     continue;
                 }
                 solve2_rec(level + 1, best, setting, scratch);
@@ -330,6 +345,7 @@ fn solve2_rec(level: usize, best: &mut usize, setting: &Setting, scratch: &mut S
     scratch.flips[level] = light_flips;
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 fn button_order(a: &(f64, usize), b: &(f64, usize)) -> Ordering {
     match a.0.partial_cmp(&b.0) {
         Some(Ordering::Equal) => a.1.cmp(&b.1),
@@ -342,6 +358,7 @@ fn button_order(a: &(f64, usize), b: &(f64, usize)) -> Ordering {
 /// - buttons: button -> [lights]
 /// - affectors_base: light -> [button]
 ///
+#[cfg(not(feature = "use_lp_solver"))]
 fn best_button_order2(buttons: &[Vec<usize>], affectors_base: &[Vec<usize>]) -> Vec<usize> {
     // println!("buttons: {:?}", &buttons);
     // println!("goal: {:?}", &goal);
@@ -386,6 +403,7 @@ fn best_button_order2(buttons: &[Vec<usize>], affectors_base: &[Vec<usize>]) -> 
     result
 }
 
+#[cfg(not(feature = "use_lp_solver"))]
 fn solve2(id: usize, buttons: &[Vec<usize>], goal: &[usize]) -> usize {
     let num_buttons: usize = buttons.len();
     let num_lights: usize = goal.len();

@@ -1,5 +1,8 @@
 //! <https://adventofcode.com/2017/day/11>
-use crate::framework::{AdventOfCode, ParseError, aoc};
+use {
+    crate::framework::{AdventOfCode, ParseError, aoc},
+    std::str::FromStr,
+};
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 enum Direction {
@@ -11,9 +14,9 @@ enum Direction {
     NW,
 }
 
-impl TryFrom<&str> for Direction {
-    type Error = ();
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+impl core::str::FromStr for Direction {
+    type Err = ();
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "n" => Ok(Direction::N),
             "ne" => Ok(Direction::NE),
@@ -50,7 +53,7 @@ impl AdventOfCode for Puzzle {
         self.line = input
             .trim()
             .split(',')
-            .map(|s| Direction::try_from(s).expect("parse error"))
+            .map(|s| Direction::from_str(s).expect("parse error"))
             .collect::<Vec<_>>();
         Ok(())
     }

@@ -18,7 +18,7 @@ impl AdventOfCode for Puzzle {
                     .map(|c| match c {
                         '-' => -1,
                         '=' => -2,
-                        '0' | '1' | '2' | '3' => c as isize - '0' as isize,
+                        '0'..='3' => c as isize - '0' as isize,
                         _ => unreachable!(),
                     })
                     .collect::<Vec<isize>>()

@@ -10,9 +10,9 @@ enum Id {
     Wire(String),
 }
 
-impl TryFrom<&str> for Id {
-    type Error = ParseError;
-    fn try_from(s: &str) -> Result<Self, ParseError> {
+impl core::str::FromStr for Id {
+    type Err = ParseError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         if s.chars().next().unwrap().is_ascii_digit() {
             Ok(Id::Const(s.parse::<usize>()?))
         } else {
@@ -153,15 +153,15 @@ impl AdventOfCode for Puzzle {
 #[cfg(feature = "y2015")]
 #[cfg(test)]
 mod test {
-    use super::*;
+    use {super::*, std::str::FromStr};
 
     #[test]
     fn test_ids() {
-        assert!(Id::try_from("0").is_ok());
-        assert_eq!(Id::try_from("0"), Ok(Id::Const(0)));
-        assert!(Id::try_from("a").is_ok());
-        assert_eq!(Id::try_from("a"), Ok(Id::Wire("a".to_string())));
-        assert!(Id::try_from("0").unwrap().determined(&HashMap::new()));
-        assert!(!Id::try_from("a").unwrap().determined(&HashMap::new()));
+        assert!(Id::from_str("0").is_ok());
+        assert_eq!(Id::from_str("0"), Ok(Id::Const(0)));
+        assert!(Id::from_str("a").is_ok());
+        assert_eq!(Id::from_str("a"), Ok(Id::Wire("a".to_string())));
+        assert!(Id::from_str("0").unwrap().determined(&HashMap::new()));
+        assert!(!Id::from_str("a").unwrap().determined(&HashMap::new()));
     }
 }

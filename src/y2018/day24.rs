@@ -14,9 +14,10 @@ enum AttackType {
     Slashing,
 }
 
-impl TryFrom<&str> for AttackType {
-    type Error = ();
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+impl core::str::FromStr for AttackType {
+    type Err = ();
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "cold" => Ok(AttackType::Cold),
             "bludgeoning" => Ok(AttackType::Bludgeoning),
