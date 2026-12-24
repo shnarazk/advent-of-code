@@ -52,6 +52,7 @@ def makeAdjacents (input : Input) : Adjacents := Id.run do
       (HashMap.emptyWithCapacity 100)
   adjacents
 
+/-- return `Array (corners × edges)` from outermost to the center -/
 def buildLayers (input : Input) : Array (Array Nat × Array Nat) := Id.run do
   let mut layers : Array (Array Nat × Array Nat) := #[]
   let mut adjacents : Adjacents := makeAdjacents input
@@ -70,32 +71,76 @@ def buildLayers (input : Input) : Array (Array Nat × Array Nat) := Id.run do
     let mut tmp : Adjacents := HashMap.emptyWithCapacity 100
     for (n, bag) in adjacents do
       if bag.size == inner then
-        tmp := tmp.insert n (bag.filter (fun o ↦ ! outers.contains o))
+        tmp := tmp.insert n (bag.filter (! outers.contains ·))
     layers := layers.push (corners, edges)
     adjacents := tmp
   layers.push (#[adjacents.keys[0]!], #[])
 
 namespace Part1
 
-def solve (input : Input) : Nat := Id.run do (buildLayers input).toList.getLast!.fst[0]!
+def solve (input : Input) : Nat := (buildLayers input).toList.getLast!.fst[0]!
 
 end Part1
 
 namespace Part2
 
+def nodesOnPath (edges : Array Nat) (s : Nat) (e : Nat) : Array Nat := #[]
+
+def topologicalMapping (center offset : Nat) (mapping : Nat) (cands : Nat) : Array Nat := #[]
+
 def solve (input : Input) : Nat := Id.run do
-  let rules :=
+  let _rules :=
     if input.size == 7 then
       #[(11, 20), (10, 22), (12, 20)]
     else
       #[]
-  let target :=
+  let targetId :=
     if input.size == 7 then
       7
     else
       2026
+  let grid_length := input.size.sqrt
   let layers := buildLayers input
-  dbg s!"{target}:{rules} :: {layers[layers.size - 1]!.fst[0]!}" 0
+  let centerId := (buildLayers input).toList.getLast!.fst[0]!
+  let center := grid_length / 2
+  let mut mapping : HashMap (Nat × Nat) Nat := HashMap.emptyWithCapacity 100
+  mapping := mapping.insert (center, center) centerId
+  for ((corners', edges), i) in layers.zipIdx do
+    let mut corners := corners'
+    let d := i + 1
+    if i == 0 then
+      mapping := mapping.insert (center - d, center - d) corners[0]!
+      if nodesOnPath edges corners[0]! corners[1]! |>.isEmpty then
+        mapping := mapping.insert (center - d, center + d) corners[2]!
+        mapping := mapping.insert (center + d, center - d) corners[3]!
+        mapping := mapping.insert (center + d, center + d) corners[1]!
+        corners := #[corners[0]!, corners[2]!, corners[3]!, corners[1]!]
+      else if nodesOnPath edges corners[0]! corners[2]! |>.isEmpty then
+        mapping := mapping.insert (center - d, center + d) corners[1]!
+        mapping := mapping.insert (center + d, center - d) corners[3]!
+        mapping := mapping.insert (center + d, center + d) corners[2]!
+        corners := #[corners[0]!, corners[1]!, corners[3]!, corners[2]!]
+      else if nodesOnPath edges corners[0]! corners[3]! |>.isEmpty then
+        mapping := mapping.insert (center - d, center + d) corners[1]!
+        mapping := mapping.insert (center + d, center - d) corners[2]!
+        mapping := mapping.insert (center + d, center + d) corners[3]!
+        corners := #[corners[0]!, corners[1]!, corners[2]!, corners[3]!]
+    else
+      corners := corners
+      mapping := mapping.insert (center - d, center - d) corners[0]!
+      mapping := mapping.insert (center - d, center + d) corners[1]!
+      mapping := mapping.insert (center + d, center - d) corners[2]!
+      mapping := mapping.insert (center + d, center + d) corners[3]!
+    if edges.any (fun n ↦ n == targetId || n < 3) then
+      for (e, o) in nodesOnPath edges corners[0]! corners[1]! |>.zipIdx.take (2 * d - 1) do
+        mapping := mapping.insert (center - d, center - d + 1 + o) e
+      for (e, o) in nodesOnPath edges corners[2]! corners[3]! |>.zipIdx.take (2 * d - 1) do
+        mapping := mapping.insert (center + d, center - d + 1 + o) e
+      for (e, o) in nodesOnPath edges corners[0]! corners[2]! |>.zipIdx.take (2 * d - 1) do
+        mapping := mapping.insert (center - d + 1 + o, center - d) e
+      for (e, o) in nodesOnPath edges corners[1]! corners[3]! |>.zipIdx.take (2 * d - 1) do
+        mapping := mapping.insert (center - d + 1 + o, center + d) e
+  0
 
 end Part2
 
