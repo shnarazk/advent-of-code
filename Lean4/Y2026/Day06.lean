@@ -120,19 +120,19 @@ def topologicalMapping
           basin := basin.insert n2
       cands.find? (basin.contains ·) |>.getD 111222000)
 
-def solve (input : Input) : Nat := Id.run do
-  let _rules :=
+def solve (input : Input) : String := Id.run do
+  let rules :=
     if input.size == 7 then
       #[(11, 20), (10, 22), (12, 20)]
     else
-      #[]
+      #[(47, 30), (29, 59), (56, 35)]
   let targetId :=
     if input.size == 7 then
       7
     else
       2026
   let adjacents : Adjacents := makeAdjacents input
-  let grid_length := input.size.sqrt
+  let grid_length := adjacents.size.sqrt
   let layers := buildLayers adjacents
   assert! layers.any (fun (cs, es) ↦ cs.contains 1 || es.contains 1)
   assert! layers.any (fun (cs, es) ↦ cs.contains 2 || es.contains 2)
@@ -141,7 +141,7 @@ def solve (input : Input) : Nat := Id.run do
   let center := (grid_length - 1) / 2
   let mut mapping : HashMap (Nat × Nat) Nat := HashMap.emptyWithCapacity 100
   mapping := mapping.insert (center, center) centerId
-  for ((corners', edges), i) in layers.reverse.zipIdx do
+  for ((corners', edges), i) in layers.reverse.drop 1 |>.zipIdx do
     let mut corners := corners'
     let d := i + 1
     if i == 0 then
@@ -163,13 +163,11 @@ def solve (input : Input) : Nat := Id.run do
         corners := #[corners[0]!, corners[1]!, corners[2]!, corners[3]!]
     else
       corners := topologicalMapping adjacents center i mapping corners
-      -- if corners.any (· ≤ 3) then
       mapping := mapping.insert (center - d, center - d) corners[0]!
       mapping := mapping.insert (center - d, center + d) corners[1]!
       mapping := mapping.insert (center + d, center - d) corners[2]!
       mapping := mapping.insert (center + d, center + d) corners[3]!
     if edges.any (fun n ↦ n == targetId || n <= 3) then
-      corners := dbg s!"** {edges}" corners
       for (e, o)
           in nodesOnPath adjacents edges corners[0]! corners[1]! |>.zipIdx.take (2 * d - 1) do
         mapping := mapping.insert (center - d, center - d + 1 + o) e
@@ -185,9 +183,32 @@ def solve (input : Input) : Nat := Id.run do
   let mut picks := #[(0, 0), (0, 0), (0, 0)]
   for (p, id) in mapping do
     if #[1, 2, 3].contains id then
-      picks := dbg s!"{(p, id)}" <| picks.set! (id - 1) p
-
-  dbg s!"{picks.toList}" 0
+      picks := picks.set! (id - 1) p
+  -- dbg s!"{picks.toList}" 0
+  -- match rules and g
+  for s
+      in #[
+        ((1, 0), (0, 1)),
+        ((1, 0), (0, -1)),
+        ((-1, 0), (0, 1)),
+        ((-1, 0), (0, -1)),
+        ((0, 1), (1, 0)),
+        ((0, 1), (-1, 0)),
+        ((0, -1), (1, 0)),
+        ((0, -1), (-1, 0))
+      ] do
+    let ai := s.fst.fst * picks[0]!.fst + s.fst.snd * picks[0]!.snd - rules[0]!.fst
+    let aj := s.snd.fst * picks[0]!.fst + s.snd.snd * picks[0]!.snd - rules[0]!.snd
+    let bi := s.fst.fst * picks[1]!.fst + s.fst.snd * picks[1]!.snd - rules[1]!.fst
+    let bj := s.snd.fst * picks[1]!.fst + s.snd.snd * picks[1]!.snd - rules[1]!.snd
+    let ci := s.fst.fst * picks[2]!.fst + s.fst.snd * picks[2]!.snd - rules[2]!.fst
+    let cj := s.snd.fst * picks[2]!.fst + s.snd.snd * picks[2]!.snd - rules[2]!.snd
+    if ai == bi && ai == ci && aj == bj && aj == cj then
+      let p := mapping.toArray.find? (fun (_, id) ↦ id == targetId) |>.getD ((0, 0), 0) |>.fst
+      let ti := -ai + s.fst.fst * p.fst + s.fst.snd * p.snd
+      let tj := -aj + s.snd.fst * p.fst + s.snd.snd * p.snd
+      return s!"\"{ti},{tj}\""
+  ""
 
 end Part2
 
