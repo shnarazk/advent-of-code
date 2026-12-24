@@ -31,8 +31,6 @@ def parse : String → Option Input := AoCParser.parse (separated parse_line eol
 
 end parser
 
-namespace Part1
-
 /-- node_id → { node_id } : `HashMap Nat (HashSet Nat)` -/
 abbrev Adjacents := HashMap Nat (HashSet Nat)
 
@@ -54,25 +52,50 @@ def makeAdjacents (input : Input) : Adjacents := Id.run do
       (HashMap.emptyWithCapacity 100)
   adjacents
 
-def solve (input : Input) : Nat := Id.run do
+def buildLayers (input : Input) : Array (Array Nat × Array Nat) := Id.run do
+  let mut layers : Array (Array Nat × Array Nat) := #[]
   let mut adjacents : Adjacents := makeAdjacents input
   while adjacents.size > 1 do
     let inner : Nat := adjacents.values.map (·.size) |>.max!
+    let mut corners : Array Nat := #[]
+    let mut edges : Array Nat := #[]
     let mut outers : HashSet Nat := HashSet.emptyWithCapacity 100
     for (node, bag) in adjacents do
-      if bag.size < inner then outers := outers.insert node
+      if bag.size < inner then
+        outers := outers.insert node
+        if bag.size == 2 then
+          corners := corners.push node
+        else if bag.size == 3 then
+          edges := edges.push node
     let mut tmp : Adjacents := HashMap.emptyWithCapacity 100
     for (n, bag) in adjacents do
       if bag.size == inner then
         tmp := tmp.insert n (bag.filter (fun o ↦ ! outers.contains o))
+    layers := layers.push (corners, edges)
     adjacents := tmp
-  adjacents.keys[0]!
+  layers.push (#[adjacents.keys[0]!], #[])
+
+namespace Part1
+
+def solve (input : Input) : Nat := Id.run do (buildLayers input).toList.getLast!.fst[0]!
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (input : Input) : Nat := Id.run do
+  let rules :=
+    if input.size == 7 then
+      #[(11, 20), (10, 22), (12, 20)]
+    else
+      #[]
+  let target :=
+    if input.size == 7 then
+      7
+    else
+      2026
+  let layers := buildLayers input
+  dbg s!"{target}:{rules} :: {layers[layers.size - 1]!.fst[0]!}" 0
 
 end Part2
 
