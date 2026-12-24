@@ -7,7 +7,6 @@ public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
 public import «AoC».Combinator
--- public import «AoC».Vec
 
 namespace Y2026.Day06
 
@@ -34,6 +33,7 @@ end parser
 
 namespace Part1
 
+/-- node_id → { node_id } : `HashMap Nat (HashSet Nat)` -/
 abbrev Adjacents := HashMap Nat (HashSet Nat)
 
 def makeAdjacents (input : Input) : Adjacents := Id.run do
@@ -52,11 +52,21 @@ def makeAdjacents (input : Input) : Adjacents := Id.run do
         else
           return acc)
       (HashMap.emptyWithCapacity 100)
-  dbg s!"{adjacents.toList.map (fun a ↦ (a.fst, a.snd.toList))}" adjacents
+  adjacents
 
 def solve (input : Input) : Nat := Id.run do
-  let adjacents : Adjacents := makeAdjacents input
-  adjacents.size
+  let mut adjacents : Adjacents := makeAdjacents input
+  while adjacents.size > 1 do
+    let inner : Nat := adjacents.values.map (·.size) |>.max!
+    let mut outers : HashSet Nat := HashSet.emptyWithCapacity 100
+    for (node, bag) in adjacents do
+      if bag.size < inner then outers := outers.insert node
+    let mut tmp : Adjacents := HashMap.emptyWithCapacity 100
+    for (n, bag) in adjacents do
+      if bag.size == inner then
+        tmp := tmp.insert n (bag.filter (fun o ↦ ! outers.contains o))
+    adjacents := tmp
+  adjacents.keys[0]!
 
 end Part1
 
