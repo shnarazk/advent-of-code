@@ -7,10 +7,10 @@ transport = "stdio"
 command = "lldb-dap"
 
 [[language.debugger.templates]]
-name = "day1"
+name = "aoc"
 request = "launch"
-completion = [ { name = "binary", completion = "filename" } ]
-args = { program = "{0}", args = ["1"]}
+completion = [ { name = "aoc", completion = "filename" } ]
+args = { program = "~/.cargo/target/debug/adventofcodes", args = ["{0}", "{1}"]}
 
 [language-server.rust-analyzer.config.files]
 watcher = "client"
