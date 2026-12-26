@@ -5,7 +5,7 @@
    "type": "git",
    "subDir": null,
    "scope": "shnarazk",
-   "rev": "7bcbc54d26dff33630d7da5f07e480e2ed06a9fb",
+   "rev": "ed6cc7ffd6f7f521ed882737ce1758267e8af093",
    "name": "«lean4-winnow»",
    "manifestFile": "lake-manifest.json",
    "inputRev": "main",
