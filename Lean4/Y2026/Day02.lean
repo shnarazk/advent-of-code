@@ -43,19 +43,6 @@ instance : Coe Color Nat where
 
 #guard (↑Color.G : Nat) == 3
 
-instance : Coe Char Color where
-  coe c :=
-    match c with
-    | 'r' => .R
-    | 'o' => .O
-    | 'y' => .Y
-    | 'g' => .G
-    | 'b' => .B
-    | 'v' => .V
-    | _ => .R
-
-#guard (↑'g' : Color) == Color.G
-
 abbrev Input := Array Color
 
 def jumpDistance (c : Color) (pos : Nat) : Nat :=
@@ -70,9 +57,11 @@ namespace parser
 open WinnowParsers
 open Std.Internal.Parsec.String
 
-def parse : String → Option Input := AoCParser.parse parser
-where
-  parser : Parser Input := do (·.chars.map (fun (c : Char) ↦ (↑c : Color)) |>.toArray) <$> alphabets
+def parseColor : Parser Color := do
+  mnemonic 'r' Color.R <|> mnemonic 'o' Color.O <|> mnemonic 'y' Color.Y <|> mnemonic 'g' Color.G
+    <|> mnemonic 'b' Color.B <|> mnemonic 'v' Color.V
+
+def parse : String → Option Input := AoCParser.parse (repeated parseColor)
 
 #guard parse "rgb" == some #[.R, .G, .B]
 
