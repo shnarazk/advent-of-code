@@ -40,16 +40,6 @@ instance : ToString Region where
     | .robot => "@"
     | .shelter => "S"
 
-def Region.fromStr (s : String) : Option Region :=
-  match s with
-  | "." => some .path
-  | "#" => some .crystal
-  | "@" => some .robot
-  | "S" => some .shelter
-  | _ => none
-
--- #eval Region.fromStr "."
-
 -- #eval f!"{repr Region.path}"
 
 abbrev Grid := Rect Region
@@ -64,11 +54,7 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parseRegion : Parser Region := do
-  let s ← ((pstring ".") <|> (pstring "#") <|> (pstring "@") <|> (pstring "S"))
-  if let some r := Region.fromStr s then
-    return r
-  else
-    fail "impossible"
+  mnemonic '.' .path <|> mnemonic '#' .crystal <|> mnemonic '@' .robot <|> mnemonic 'S' .shelter
 
 #guard AoCParser.parse parseRegion "." == some Region.path
 
@@ -82,7 +68,7 @@ end parser
 
 namespace Part1
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (input : Input) : Nat := Id.run do (dbg s!"{input}" 0)
 
 end Part1
 
