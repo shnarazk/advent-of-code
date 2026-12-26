@@ -2,24 +2,25 @@
 
 - Apple Silicon M3
 - Rust 1.100.1
-- Lean4 4.37.0-rc2
+- Lean4 4.37.0-rc2, 4.38.0-rc2
 - Factor 102
 - time unit is `msec`
 - `^` for using a worse algorithm
 - `🤖` for using AI
+- `✍️` for reimplemention by hand based on AI assisted code
 
 |   day |   Rust  |   Lean4 |  Factor |
 |------:|--------:|--------:|--------:|
-|    1  |     0.3 |     0.6 |     0.5 |
+|    1  |     0.3 |     0.7 |     0.5 |
 |    2  |     0.2 |     0.4 |     0.2 |
-|    3  |    49.6 |    83.1 | ^3384.7 |
-|    4  |     2.6 |    [🗒️](https://github.com/shnarazk/advent-of-code/pull/165) 4.9 |  ^973.1 |
-|    5  |     2.0 |         |         |
-|    6  |     5.6 |         |         |
+|    3  |    49.6 |    71.6 | ^3384.7 |
+|    4  |     2.6 | [🗒️](https://github.com/shnarazk/advent-of-code/pull/165) 4.4 |  ^973.1 |
+|    5  |     2.0 |     5.8 |         |
+|    6  |     5.6 |    40.0 |         |
 |    7  |    51.2 |         |         |
-|    8  |    78.1 |         |         |
+|    8  |    78.1 |   305.3 |         |
 |    9  |🤖 706.8 |         |         |
 |    10 | 🤖 55.1 |         |         |
-|    11 |  🤖 6.3 |         |         |
-|    12 | 🤖 17.8 |         |         |
+|    11 |  🤖 6.3 | ✍️ 69162.4 |      |
+|    12 | 🤖 17.8 | ✍️ 97.6 |         |
 | total |   975.7 |         |         |
