@@ -7,18 +7,47 @@ public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
 public import «AoC».Combinator
--- public import «AoC».Vec
+public import «AoC».Vec
 
 namespace Y2026.Day09
 
-open Std
+open Std Dim2
 
-/-- The input data. -/
-structure Input where
-deriving BEq, Hashable, Repr
+inductive Tile where
+  | obs
+  | dmg
+  | ver
+  | hor
+  | cbr
+  | cbl
+  | car
+  | cal
+deriving BEq, Hashable
 
-instance : ToString Input where
-  toString _ := s!""
+instance : ToString Tile where
+  toString s :=
+    match s with
+    | .obs => "#"
+    | .dmg => "."
+    | .ver => "|"
+    | .hor => "-"
+    | .cbr => "F"
+    | .cbl => "7"
+    | .car => "L"
+    | .cal => "J"
+
+def Tile.toCost (self : Tile) : Nat :=
+  match self with
+  | .obs => 0
+  | .dmg => 0
+  | .ver => 2
+  | .hor => 3
+  | .cbr => 5
+  | .cbl => 7
+  | .car => 11
+  | .cal => 13
+
+abbrev Grid := Rect Tile
 
 namespace parser
 
@@ -26,28 +55,31 @@ open WinnowParsers
 open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
-def parse : String → Option Input := AoCParser.parse parser
-where
-  parser : Parser Input := return Input.mk
+def parseTile : Parser Tile := do
+  mnemonic '#' Tile.obs <|> mnemonic '.' Tile.dmg <|> mnemonic '|' Tile.ver
+    <|> mnemonic '-' Tile.hor <|> mnemonic 'F' Tile.cbr <|> mnemonic '7' Tile.cbl
+    <|> mnemonic 'L' Tile.car <|> mnemonic 'J' Tile.cal
 
-#guard AoCParser.parse number "123" == some 123
+def parseLine : Parser (Array Tile) := repeated parseTile
+def parseGrid : Parser Grid := Rect.of2DMatrix <$> separated parseLine eol
+
+def parse : String → Option Grid := AoCParser.parse parseGrid
 
 end parser
 
 namespace Part1
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (_ : Grid) : Nat := Id.run do 0
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (_ : Grid) : Nat := Id.run do 0
 
 end Part2
 
 public def solve :=
-  AocProblem.config 2026 09 ((CiCL.T dbg (fun data ↦ s!"parsed as {data}")) ∘ parser.parse)
-    Part1.solve Part2.solve
+  AocProblem.config 2026 09 ((CiCL.T dbg (s!"{·}")) ∘ parser.parse) Part1.solve Part2.solve
 
 end Y2026.Day09
