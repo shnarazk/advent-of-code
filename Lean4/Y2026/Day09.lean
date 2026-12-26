@@ -24,17 +24,22 @@ inductive Tile where
   | cal
 deriving BEq, Hashable
 
+instance : Coe Tile Char where
+  coe t :=
+    match t with
+    | .obs => '#'
+    | .dmg => '.'
+    | .ver => '|'
+    | .hor => '-'
+    | .cbr => 'F'
+    | .cbl => '7'
+    | .car => 'L'
+    | .cal => 'J'
+
+#guard (↑Tile.obs : Char) == '#'
+
 instance : ToString Tile where
-  toString s :=
-    match s with
-    | .obs => "#"
-    | .dmg => "."
-    | .ver => "|"
-    | .hor => "-"
-    | .cbr => "F"
-    | .cbl => "7"
-    | .car => "L"
-    | .cal => "J"
+  toString s := s!"{(↑s : Char)}"
 
 def Tile.toCost (self : Tile) : Nat :=
   match self with
@@ -56,9 +61,8 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parseTile : Parser Tile := do
-  mnemonic '#' Tile.obs <|> mnemonic '.' Tile.dmg <|> mnemonic '|' Tile.ver
-    <|> mnemonic '-' Tile.hor <|> mnemonic 'F' Tile.cbr <|> mnemonic '7' Tile.cbl
-    <|> mnemonic 'L' Tile.car <|> mnemonic 'J' Tile.cal
+  mnemonic Tile.obs <|> mnemonic Tile.dmg <|> mnemonic Tile.ver <|> mnemonic Tile.hor
+    <|> mnemonic Tile.cbr <|> mnemonic Tile.cbl <|> mnemonic Tile.car <|> mnemonic Tile.cal
 
 def parseLine : Parser (Array Tile) := repeated parseTile
 def parseGrid : Parser Grid := Rect.of2DMatrix <$> separated parseLine eol

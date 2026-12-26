@@ -24,21 +24,19 @@ deriving BEq
 instance : Inhabited Region where
   default := Region.crystal
 
+instance : Coe Region Char where
+  coe r :=
+    match r with
+    | .path => '.'
+    | .crystal => '#'
+    | .robot => '@'
+    | .shelter => 'S'
+
 instance : Repr Region where
-  reprPrec r _ :=
-    Format.text (match r with
-      | .path => "."
-      | .crystal => "#"
-      | .robot => "@"
-      | .shelter => "S")
+  reprPrec r _ := Format.text s!"{(↑r : Char)}"
 
 instance : ToString Region where
-  toString r :=
-    match r with
-    | .path => "."
-    | .crystal => "#"
-    | .robot => "@"
-    | .shelter => "S"
+  toString r := s!"{(↑r : Char)}"
 
 -- #eval f!"{repr Region.path}"
 
@@ -54,7 +52,7 @@ open Std.Internal.Parsec
 open Std.Internal.Parsec.String
 
 def parseRegion : Parser Region := do
-  mnemonic '.' .path <|> mnemonic '#' .crystal <|> mnemonic '@' .robot <|> mnemonic 'S' .shelter
+  mnemonic .path <|> mnemonic .crystal <|> mnemonic .robot <|> mnemonic .shelter
 
 #guard AoCParser.parse parseRegion "." == some Region.path
 

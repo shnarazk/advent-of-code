@@ -19,15 +19,18 @@ inductive Color where
   | V
 deriving BEq, Hashable, Repr
 
-instance : ToString Color where
-  toString c :=
+instance : Coe Color Char where
+  coe c :=
     match c with
-    | .R => "r"
-    | .O => "o"
-    | .Y => "y"
-    | .G => "g"
-    | .B => "b"
-    | .V => "v"
+    | .R => 'r'
+    | .O => 'o'
+    | .Y => 'y'
+    | .G => 'g'
+    | .B => 'b'
+    | .V => 'v'
+
+instance : ToString Color where
+  toString c := s!"{(↑c : Char)}"
 
 #guard Color.R == Color.R
 
@@ -58,8 +61,8 @@ open WinnowParsers
 open Std.Internal.Parsec.String
 
 def parseColor : Parser Color := do
-  mnemonic 'r' Color.R <|> mnemonic 'o' Color.O <|> mnemonic 'y' Color.Y <|> mnemonic 'g' Color.G
-    <|> mnemonic 'b' Color.B <|> mnemonic 'v' Color.V
+  mnemonic Color.R <|> mnemonic Color.O <|> mnemonic Color.Y <|> mnemonic Color.G
+    <|> mnemonic Color.B <|> mnemonic Color.V
 
 def parse : String → Option Input := AoCParser.parse (repeated parseColor)
 
