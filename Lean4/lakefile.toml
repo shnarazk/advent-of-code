@@ -60,15 +60,21 @@ name = "testDriver"
 root = "testDriver"
 srcDir = "tests"
 
-[[require]]
-name = "LPVerify"
-scope = "leanprover"
-git = "git@github.com:leanprover/lp-verify.git"
-rev = "main"
-# require LPVerify from git "https://github.com/leanprover/lp-verify" @ "main"
+# [[require]]
+# name = "LPVerify"
+# scope = "leanprover"
+# git = "git@github.com:leanprover/lp-verify.git"
+# rev = "main"
+# # require LPVerify from git "https://github.com/leanprover/lp-verify" @ "main"
 
 [[require]]
 name = "LPBackendPure"
 scope = "leanprover"
 git = "https://github.com/leanprover/lp-backend-pure"
+rev = "main"
+
+[[require]]
+name = "LPCore"
+scope = "leanprover"
+git = "https://github.com/leanprover/lp-core.git"
 rev = "main"
