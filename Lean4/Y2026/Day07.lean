@@ -7,13 +7,13 @@ public meta import WinnowParsers
 public import «AoC».Basic
 public meta import «AoC».Basic
 public import «AoC».Combinator
--- public import «AoC».Vec
-public import LPVerify
+public import LPCore
+public import LPBackendPure
 
 namespace Y2026.Day07
 
 open Std
-open LP LP.Verify
+open LP LP.Backend.Pure
 
 inductive Desc where
   | at (n : String) (i j : Int)
@@ -73,9 +73,7 @@ where
 
 end parser
 
-namespace Part1
-
-def solve (descriptions : Input) : Nat := Id.run do
+def runSolver (descriptions : Input) (g : String) : String := Id.run do
   let vars : HashMap String Nat :=
     descriptions.foldl
         (fun acc d ↦ d.containingVars.foldl (·.insert ·) acc)
@@ -83,48 +81,94 @@ def solve (descriptions : Input) : Nat := Id.run do
       |>.toArray
       |>.zipIdx
       |>.foldl (fun acc (n, i) ↦ acc.insert n i) (HashMap.emptyWithCapacity 100)
-  let numVars : Nat := dbg s!"{vars.toList}" vars.size
-  let mut assignsᵢ : Array (Nat × Nat × Int) := #[]
-  let mut assignsⱼ : Array (Nat × Nat × Int) := #[]
-  let mut rowCostraintsᵢ : Array (Nat × (Option Int × Option Int)) := #[]
-  let mut rowCostraintsⱼ : Array (Nat × (Option Int × Option Int)) := #[]
-  for (desc, row) in descriptions.zipIdx do
-    match desc with
-    | Desc.at target i j =>
-      assignsᵢ := assignsᵢ.push (row, vars[target]!, 1)
-      rowCostraintsᵢ := rowCostraintsᵢ.push (row, (some i, some i))
-      assignsⱼ := assignsⱼ.push (row, vars[target]!, 1)
-      rowCostraintsⱼ := rowCostraintsⱼ.push (row, (some j, some j))
-    | Desc.from target i j source =>
-      assignsᵢ := assignsᵢ.push (row, vars[target]!, 1)
-      assignsᵢ := assignsᵢ.push (row, vars[source]!, -1)
-      rowCostraintsᵢ := rowCostraintsᵢ.push (row, (some i, some i))
-      assignsⱼ := assignsⱼ.push (row, vars[target]!, 1)
-      assignsⱼ := assignsⱼ.push (row, vars[target]!, -1)
-      rowCostraintsⱼ := rowCostraintsⱼ.push (row, (some j, some j))
-    | Desc.between target a b =>
-      assignsᵢ := assignsᵢ.push (row, vars[target]!, 2)
-      assignsᵢ := assignsᵢ.push (row, vars[a]!, -1)
-      assignsᵢ := assignsᵢ.push (row, vars[b]!, -1)
-      rowCostraintsᵢ := rowCostraintsᵢ.push (row, (some 0, some 0))
-      assignsⱼ := assignsⱼ.push (row, vars[target]!, 2)
-      assignsⱼ := assignsⱼ.push (row, vars[a]!, -1)
-      assignsⱼ := assignsⱼ.push (row, vars[b]!, -1)
-      rowCostraintsⱼ := rowCostraintsⱼ.push (row, (some 0, some 0))
-  -- let problem : Problem (2 * desriptions.size) (2 * descriptions.size) :=
-  dbg s!"{assignsᵢ}" numVars
+  let numVars : Nat := vars.size
+  let mut assignsᵢ /- : Array (Nat × Nat × Int) -/ := #[]
+  let mut assignsⱼ /- : Array (Nat × Nat × Int) -/ := #[]
+  let mut rowCostraintsᵢ : Vector (Option Rat × Option Rat) descriptions.size :=
+    Vector.replicate descriptions.size (none, none)
+  let mut rowCostraintsⱼ : Vector (Option Rat × Option Rat) descriptions.size :=
+    Vector.replicate descriptions.size (none, none)
+  let mut colCostraintsᵢ : Vector (Option Rat × Option Rat) numVars :=
+    Vector.replicate numVars (none, none)
+  let mut colCostraintsⱼ : Vector (Option Rat × Option Rat) numVars :=
+    Vector.replicate numVars (none, none)
+  if h1 : descriptions.size = 0 ∨ numVars = 0 then
+    return "0"
+  else
+    have hd : descriptions.size ≠ 0 := by grind
+    have hv : numVars ≠ 0 := by grind
+    have : NeZero descriptions.size := by exact { out := hd }
+    have : NeZero numVars := by exact { out := hv }
+    let vi : String → Fin numVars := (fun s ↦ Fin.ofNat numVars vars[s]!)
+    for (desc, row) in descriptions.zipIdx do
+      let r : Fin descriptions.size := Fin.ofNat descriptions.size row
+      match desc with
+      | Desc.at target i j =>
+        assignsᵢ := assignsᵢ.push (r, vi target, 1)
+        rowCostraintsᵢ := rowCostraintsᵢ.set! row (some i, some i)
+        assignsⱼ := assignsⱼ.push (r, vi target, (1 : Rat))
+        rowCostraintsⱼ := rowCostraintsⱼ.set! row (some j, some j)
+      | Desc.from target i j source =>
+        assignsᵢ := assignsᵢ.push (r, vi target, 1)
+        assignsᵢ := assignsᵢ.push (r, vi source, -1)
+        rowCostraintsᵢ := rowCostraintsᵢ.set! row (some i, some i)
+        assignsⱼ := assignsⱼ.push (r, vi target, 1)
+        assignsⱼ := assignsⱼ.push (r, vi source, -1)
+        rowCostraintsⱼ := rowCostraintsⱼ.set! row (some j, some j)
+      | Desc.between target a b =>
+        assignsᵢ := assignsᵢ.push (r, vi target, 2)
+        assignsᵢ := assignsᵢ.push (r, vi a, -1)
+        assignsᵢ := assignsᵢ.push (r, vi b, -1)
+        rowCostraintsᵢ := rowCostraintsᵢ.set! r (some 0, some 0)
+        assignsⱼ := assignsⱼ.push (r, vi target, 2)
+        assignsⱼ := assignsⱼ.push (r, vi a, -1)
+        assignsⱼ := assignsⱼ.push (r, vi b, -1)
+        rowCostraintsⱼ := rowCostraintsⱼ.set! r (some 0, some 0)
+    let goal := Vector.replicate numVars 0 |>.set! vars[g]! 1
+    let problemᵢ : Problem descriptions.size numVars := {
+      c := goal
+      a := assignsᵢ
+      rowBounds := rowCostraintsᵢ
+      colBounds := colCostraintsᵢ
+    }
+    let shovelᵢ : Rat :=
+      match Backend.Pure.Simplex.solve {} problemᵢ with
+      | .error e => dbg s!"solve failed: {repr e}" 0
+      | .ok r =>
+        match r.status with
+        | .optimal => r.objective.getD 0
+        | .infeasible => dbg "infeasible (with Lean proof)" 0
+        | .unbounded => dbg "unbounded (with Lean proof)" 0
+        | _ => dbg s!"unchecked" 0
+    let problemⱼ : Problem descriptions.size numVars := {
+      c := goal
+      a := assignsⱼ
+      rowBounds := rowCostraintsⱼ
+      colBounds := colCostraintsⱼ
+    }
+    let shovelⱼ : Rat :=
+      match Backend.Pure.Simplex.solve {} problemⱼ with
+      | .error e => dbg s!"solve failed: {repr e}" 0
+      | .ok r =>
+        match r.status with
+        | .optimal => r.objective.getD 0
+        | .infeasible => dbg "infeasible (with Lean proof)" 0
+        | .unbounded => dbg "unbounded (with Lean proof)" 0
+        | _ => dbg s!"unchecked" 0
+    s!"\"{shovelᵢ.toFloat.toInt64.toNatClampNeg},{shovelⱼ.toFloat.toInt64.toNatClampNeg}\""
+
+namespace Part1
+
+def solve (descriptions : Input) : String := runSolver descriptions "SHOVEL"
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+def solve (descriptions : Input) : String := runSolver descriptions "X"
 
 end Part2
 
-public def solve :=
-  AocProblem.config 2026 07
-    ((CiCL.T dbg (fun data ↦ s!"parsed as {data.getD #[] |>.toList}")) ∘ parser.parse) Part1.solve
-    Part2.solve
+public def solve := AocProblem.config 2026 07 parser.parse Part1.solve Part2.solve
 
 end Y2026.Day07
