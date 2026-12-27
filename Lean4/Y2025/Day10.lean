@@ -20,6 +20,7 @@ instance : Std.ToFormat Ordering where
 
 namespace Y2025.Day10
 
+/-- buttons, buttonEffects, goalState -/
 abbrev Config := Array Bool × Array (Array Nat) × Array Nat
 
 namespace parser
@@ -97,62 +98,46 @@ namespace Part2
 open Std
 open LP LP.Backend.Pure
 
-/-
-def runSolver (description : Config) (g : String) : Int := Id.run do
-  let vars : HashMap String Nat :=
-    descriptions.foldl
-        (fun acc d ↦ d.containingVars.foldl (·.insert ·) acc)
-        (HashSet.emptyWithCapacity 100)
-      |>.toArray
-      |>.zipIdx
-      |>.foldl (fun acc (n, i) ↦ acc.insert n i) (HashMap.emptyWithCapacity 100)
-  let numVars : Nat := vars.size
+def runSolver (buttons : Array (Array Nat)) (lights : Array Nat) : Nat := Id.run do
   let mut assigns /- : Array (Nat × Nat × Int) -/ := #[]
-  let mut rowCostraints : Vector (Option Rat × Option Rat) descriptions.size :=
-    Vector.replicate descriptions.size (none, none)
-  let mut colCostraints : Vector (Option Rat × Option Rat) numVars :=
-    Vector.replicate numVars (none, none)
-  if h1 : descriptions.size = 0 ∨ numVars = 0 then
+  let mut rowCostraints : Vector (Option Rat × Option Rat) lights.size :=
+    Vector.replicate lights.size (none, none)
+  let colCostraints : Vector (Option Rat × Option Rat) buttons.size :=
+    Vector.replicate buttons.size (some 0, none)
+  if h1 : lights.size = 0 ∨ buttons.size = 0 then
     return 0
   else
-    have hd : descriptions.size ≠ 0 := by grind
-    have hv : numVars ≠ 0 := by grind
-    have : NeZero descriptions.size := by exact { out := hd }
-    have : NeZero numVars := by exact { out := hv }
-    let vi : String → Fin numVars := (fun s ↦ Fin.ofNat numVars vars[s]!)
-    for (desc, row) in descriptions.zipIdx do
-      let r : Fin descriptions.size := Fin.ofNat descriptions.size row
-      match desc with
-      | Desc.at target i j =>
-        assigns := assigns.push (r, vi target, 1)
-        rowCostraints := rowCostraints.set! row (some i, some i)
-      | Desc.from target i j source =>
-        assignsᵢ := assignsᵢ.push (r, vi target, 1)
-        assignsᵢ := assignsᵢ.push (r, vi source, -1)
-        rowCostraintsᵢ := rowCostraintsᵢ.set! row (some i, some i)
-      | Desc.between target a b =>
-        assigns := assigns.push (r, vi target, 2)
-        assigns := assigns.push (r, vi a, -1)
-        assigns := assigns.push (r, vi b, -1)
-        rowCostraints := rowCostraints.set! r (some 0, some 0)
-    let goal := Vector.replicate numVars 0 |>.set! vars[g]! 1
-    let problem : Problem descriptions.size numVars := {
+    have hd : lights.size ≠ 0 := by grind
+    have hv : buttons.size ≠ 0 := by grind
+    have : NeZero lights.size := by exact { out := hd }
+    have : NeZero buttons.size := by exact { out := hv }
+    for (target, row) in lights.zipIdx do
+      for (button, col) in buttons.zipIdx do
+        for (effect, i) in button.zipIdx do
+          if i == row && effect > 0 then
+            let c : Fin buttons.size := Fin.ofNat buttons.size col
+            let r : Fin lights.size := Fin.ofNat lights.size row
+            assigns := assigns.push (r, c, (1 : Rat))
+            rowCostraints := rowCostraints.set! row (some target, some target)
+    let goal := Vector.replicate buttons.size 1
+    let problem : Problem lights.size buttons.size := {
       c := goal
       a := assigns
       rowBounds := rowCostraints
       colBounds := colCostraints
     }
-    let shovel : Rat :=
-      match Backend.Pure.Simplex.solve {} problemᵢ with
+    let config : Rat :=
+      match Backend.Pure.Simplex.solve {} problem with
       | .error e => dbg s!"solve failed: {repr e}" 0
       | .ok r =>
         match r.status with
         | .optimal => r.objective.getD 0
-        | _ => dbg s!"could not solve" 0
-    shovelᵢ.toFloat.toInt64
--/
+        | _ => dbg s!"could not solve: {repr problem}" 0
+    -- TODO: sum of buttons in config
+    -- shovelᵢ.toFloat.toInt64
+    dbg s!"{repr config}" 0
 
-def solve (input : Array Config) : Nat := input.iter |>.map (fun (_, _, _) ↦ 0) |>.sum
+def solve (input : Array Config) : Nat := input.iter |>.map (fun (_, b, l) ↦ runSolver b l) |>.sum
 
 end Part2
 
