@@ -98,7 +98,13 @@ namespace Part2
 open Std
 open LP LP.Backend.Pure
 
-def runSolver (buttons : Array (Array Nat)) (lights : Array Nat) : Nat := Id.run do
+partial def runSolver (buttons : Array (Array Nat)) (lights' : Array Nat) (lowerLimit : Rat := 0)
+    : Nat := Id.run do
+  let lights :=
+    if lowerLimit = 0 then
+      lights'
+    else
+      lights'.push 1
   let mut assigns /- : Array (Nat × Nat × Int) -/ := #[]
   let mut rowCostraints : Vector (Option Rat × Option Rat) lights.size :=
     Vector.replicate lights.size (none, none)
@@ -113,12 +119,18 @@ def runSolver (buttons : Array (Array Nat)) (lights : Array Nat) : Nat := Id.run
     have : NeZero buttons.size := by exact { out := hv }
     for (target, row) in lights.zipIdx do
       for (button, col) in buttons.zipIdx do
-        for (effect, i) in button.zipIdx do
-          if i == row && effect > 0 then
+        for effect in button do
+          if effect == row then
             let c : Fin buttons.size := Fin.ofNat buttons.size col
             let r : Fin lights.size := Fin.ofNat lights.size row
             assigns := assigns.push (r, c, (1 : Rat))
-            rowCostraints := rowCostraints.set! row (some target, some target)
+      rowCostraints := rowCostraints.set! row (some target, some target)
+    if lowerLimit > 0 then
+      for i in 0...buttons.size do
+        let c : Fin buttons.size := Fin.ofNat buttons.size i
+        let r : Fin lights.size := Fin.ofNat lights.size (lights.size - 1)
+        assigns := assigns.push (r, c, 1)
+      rowCostraints := rowCostraints.set! (lights.size - 1) (some lowerLimit, none)
     let goal := Vector.replicate buttons.size 1
     let problem : Problem lights.size buttons.size := {
       c := goal
@@ -126,16 +138,20 @@ def runSolver (buttons : Array (Array Nat)) (lights : Array Nat) : Nat := Id.run
       rowBounds := rowCostraints
       colBounds := colCostraints
     }
-    let config : Rat :=
-      match Backend.Pure.Simplex.solve {} problem with
-      | .error e => dbg s!"solve failed: {repr e}" 0
-      | .ok r =>
-        match r.status with
-        | .optimal => r.objective.getD 0
-        | _ => dbg s!"could not solve: {repr problem}" 0
-    -- TODO: sum of buttons in config
-    -- shovelᵢ.toFloat.toInt64
-    dbg s!"{repr config}" 0
+    match Backend.Pure.Simplex.solve { sense := .minimize } problem with
+    | .error e => return dbg s!"solve failed: {repr e}" 0
+    | .ok r =>
+      match r.status with
+      | .optimal =>
+        let ans := r.objective.getD 0
+        if let some v := r.certificate.primal then
+          if ans.den > 1 then
+            return runSolver buttons lights' (dbg s!"restartA({ans})" (ans.floor + 1))
+          if ! v.all (fun r ↦ r.den == 1) then
+            return runSolver buttons lights' (dbg s!"restartB({repr r})" (ans.ceil + 1))
+          return dbg s!"r: {repr r}" ans.floor.toNat
+        runSolver buttons lights' (dbg s!"restart({ans})" (ans.floor + 0))
+      | _ => dbg s!"could not solve:{repr r.status}" 0
 
 def solve (input : Array Config) : Nat := input.iter |>.map (fun (_, b, l) ↦ runSolver b l) |>.sum
 
