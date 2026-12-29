@@ -99,7 +99,7 @@ namespace Part2
 
 open Batteries
 
-/-- instanitiate like `State Vec₂` or  `State (Array Vec₂)` -/
+/-- instantiate like `State Vec₂` or  `State (Array Vec₂)` -/
 structure State (α : Type) where
   distance : Nat
   data : α
@@ -111,25 +111,49 @@ instance {α : Type} : Ord (State α) where
 def distanceTable (mapping : Rect Region) (shelters : Array Vec₂) : Rect (Option Nat) := Id.run do
   let infinity : Nat := 100000000
   let mut grid : Rect (Option Nat) := mapping.map (fun _ ↦ none)
-  let mut to_visit : BinaryHeap (State Vec₂) := shelters.map (State.mk 0 ·) |>.toBinaryHeap
-  while let some state := to_visit.max do
-    to_visit := to_visit.popMax
+  let mut toVisit : BinaryHeap (State Vec₂) := shelters.map (State.mk 0 ·) |>.toBinaryHeap
+  while let some state := toVisit.max do
+    toVisit := toVisit.popMax
     if state.distance < grid[state.data]!.getD infinity then
       grid := grid.set state.data state.distance
       for next in Dir.fourNeighbors.iter.map (· + state.data) |>.filter grid.validIndex? do
-        to_visit := to_visit.insert (State.mk (state.distance + 1) next)
+        if mapping[next]! != .crystal then
+          toVisit := toVisit.insert (State.mk (state.distance + 1) next)
   grid
+
+def estimatedCost (table : Rect (Option Nat)) (positions : Array Vec₂) : Option Nat :=
+  let ds := positions.map (table[·]!)
+  ds.iter.all (·.isSome) |>.then (fun _ ↦ ds.iter.filterMap (·) |>.fold max 0 |> (some ·))
+
+abbrev S := State (Nat × Array Vec₂)
+
+def newPositions (mapping : Rect Region) (positions : Array Vec₂) (dir : Vec₂) : Array Vec₂ :=
+  positions.map (fun pos ↦
+    let p := pos + dir
+    if mapping[p]! == .crystal then pos else p)
 
 def minSteps (grid : Rect Region) : Nat := Id.run do
   let robots := grid.enum.iter.filter (·.snd == Region.robot) |>.map (·.fst) |>.toArray
   let shelters := grid.enum.iter.filter (·.snd == Region.shelter) |>.map (·.fst) |>.toArray
-  let dists := distanceTable grid shelters
-  let mut _dist : Rect (Option Nat) := grid.map (fun _ ↦ none)
-  let _n : Nat := robots.size
-  let _start := robots
+  let mut visited : HashMap (Array Vec₂) Nat := HashMap.emptyWithCapacity 100
+  let dists : Rect (Option Nat) := distanceTable grid shelters
+  let init : S := State.mk (estimatedCost dists robots).get! (0, robots)
+  let mut to_visit : BinaryHeap S := BinaryHeap.empty |>.insert init
+  to_visit := to_visit.insert (State.mk (estimatedCost dists robots).get! (0, robots))
+  while let some state := to_visit.max do
+    to_visit := to_visit.popMax
+    let d := state.distance - state.data.fst
+    if let some d' := visited[state.data.snd]? then
+      if d ≥ d' then continue
+    if d == 0 then return state.data.fst
+    visited := visited.insert state.data.snd state.data.fst
+    for next in Dir.fourNeighbors.iter.map (newPositions grid state.data.snd ·) do
+      if let some d := estimatedCost dists next then
+        to_visit := to_visit.insert (State.mk (d + state.data.fst + 1) (state.data.fst + 1, next))
   dbg s!"{dists}" 0
 
-def solve (input : Input) : Nat := input.iter.map (minSteps ·) |>.product
+def solve (input : Input) : Nat :=
+  input.iter.map (minSteps ·) |>.map (fun x ↦ dbg s!"{x}" x) |>.product
 
 end Part2
 
