@@ -146,14 +146,13 @@ def minSteps (grid : Rect Region) : Nat := Id.run do
     if let some d' := visited[state.data.snd]? then
       if d ≥ d' then continue
     if d == 0 then return state.data.fst
-    visited := visited.insert state.data.snd state.data.fst
+    visited := visited.insert state.data.snd d
     for next in Dir.fourNeighbors.iter.map (newPositions grid state.data.snd ·) do
       if let some d := estimatedCost dists next then
         to_visit := to_visit.insert (State.mk (d + state.data.fst + 1) (state.data.fst + 1, next))
   dbg s!"{dists}" 0
 
-def solve (input : Input) : Nat :=
-  input.iter.map (minSteps ·) |>.map (fun x ↦ dbg s!"{x}" x) |>.product
+def solve (input : Input) : Nat := input.iter.map (minSteps ·) |>.product
 
 end Part2
 
