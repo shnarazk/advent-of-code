@@ -97,7 +97,39 @@ end Part1
 
 namespace Part2
 
-def solve (_ : Input) : Nat := Id.run do 0
+open Batteries
+
+/-- instanitiate like `State Vec₂` or  `State (Array Vec₂)` -/
+structure State (α : Type) where
+  distance : Nat
+  data : α
+deriving Repr
+
+instance {α : Type} : Ord (State α) where
+  compare a b := compare b.distance a.distance
+
+def distanceTable (mapping : Rect Region) (shelters : Array Vec₂) : Rect (Option Nat) := Id.run do
+  let infinity : Nat := 100000000
+  let mut grid : Rect (Option Nat) := mapping.map (fun _ ↦ none)
+  let mut to_visit : BinaryHeap (State Vec₂) := shelters.map (State.mk 0 ·) |>.toBinaryHeap
+  while let some state := to_visit.max do
+    to_visit := to_visit.popMax
+    if state.distance < grid[state.data]!.getD infinity then
+      grid := grid.set state.data state.distance
+      for next in Dir.fourNeighbors.iter.map (· + state.data) |>.filter grid.validIndex? do
+        to_visit := to_visit.insert (State.mk (state.distance + 1) next)
+  grid
+
+def minSteps (grid : Rect Region) : Nat := Id.run do
+  let robots := grid.enum.iter.filter (·.snd == Region.robot) |>.map (·.fst) |>.toArray
+  let shelters := grid.enum.iter.filter (·.snd == Region.shelter) |>.map (·.fst) |>.toArray
+  let dists := distanceTable grid shelters
+  let mut _dist : Rect (Option Nat) := grid.map (fun _ ↦ none)
+  let _n : Nat := robots.size
+  let _start := robots
+  dbg s!"{dists}" 0
+
+def solve (input : Input) : Nat := input.iter.map (minSteps ·) |>.product
 
 end Part2
 
