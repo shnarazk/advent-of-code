@@ -66,7 +66,32 @@ end parser
 
 namespace Part1
 
-def solve (input : Input) : Nat := Id.run do (dbg s!"{input}" 0)
+def distanceToShelter (mapping : Rect Region) (s : Vec₂) : Nat := Id.run do
+  let unreachableNum := 100000000
+  if mapping[s]! == Region.crystal then
+    return unreachableNum
+  let mut grid : Rect (Option Nat) := mapping.map (fun _ ↦ none) |>.set s (some 0)
+  while true do
+    for pos in mapping.range.iter do
+      if mapping[pos]! != Region.crystal && grid[pos]!.isNone then
+        let tmp : Option Nat :=
+          Dir.fourNeighbors.iter
+            |>.map (· + (↑pos : Vec₂))
+            |>.filter grid.validIndex?
+            |>.filterMap (grid[·]!)
+            |>.toArray
+            |> (fun l ↦ if l.isEmpty then none else some (1 + l.foldl min unreachableNum))
+        grid := grid.set pos tmp
+      if mapping[pos]! == Region.shelter then
+        if let some d := grid[pos]! then
+          return d
+  unreachableNum
+
+def solve (input : Input) : Nat :=
+  input.iter.map (fun grid ↦
+      let rs : Array Vec₂ := grid.enum.iter.filter (·.snd == Region.robot) |>.map (·.fst) |>.toArray
+      rs.iter.map (distanceToShelter grid ·) |>.sum)
+    |>.product
 
 end Part1
 
