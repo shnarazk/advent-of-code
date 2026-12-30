@@ -11,7 +11,7 @@ public import «AoC».Vec
 
 namespace Y2026.Day09
 
-open Std Dim2
+open Std Dim2 Dir
 
 inductive Tile where
   | obs
@@ -126,9 +126,48 @@ def Tile.change (self : Tile) (grid : Grid) (pos : Vec₂) : Option Tile := Id.r
 def evaluate (g : Grid) : Nat :=
   g.enum.iter.fold (fun acc (p, t) => acc + (p.fst + p.snd * 1000 + 1) * ↑t) 0
 
-namespace Part1
+def Tile.dirs : Tile → Array Dir
+  | .ver => #[.N, .S]
+  | .hor => #[.E, .W]
+  | .cbr => #[.S, .E]
+  | .cbl => #[.S, .W]
+  | .car => #[.N, .E]
+  | .cal => #[.N, .W]
+  | .obs | .dmg => #[]
 
-def solve (grid : Grid) : Nat := Id.run do
+/-- The six shapes a damaged tile can take -/
+def shapes : Array Tile := #[.ver, .hor, .cbr, .cbl, .car, .cal]
+
+/-- Whether a tile links to its neighbor in directions `d`. -/
+def Tile.connects (self : Tile) (d : Dir) : Bool := self.dirs.contains d
+
+/-- Return the number of unconnected links at `pos` -/
+def cellCost (grid : Rect Tile) (pos : Vec₂) : Nat :=
+  if let some t := grid[pos]? then
+    t.dirs.filter (fun (dir : Dir) ↦
+        if let some t' := grid[pos + dir]? then ! t'.dirs.contains dir.opposite else true)
+      |>.size
+  else
+    0
+
+/-- Note: this function requires a valid `pos`. It's caller's obligation -/
+def localCost (grid : Rect Tile) (pos : Vec₂) (tile : Tile := grid[pos]!) : Nat :=
+  let grid' := grid.set pos tile
+  (cellCost grid' pos) + (Dir.fourDirs.map (fun (d : Dir) ↦ cellCost grid' (pos + d)) |>.sum)
+
+def bestTile (grid : Rect Tile) (pos : Vec₂) : Tile :=
+  shapes
+    |>.foldl
+      (fun (best, tile) t ↦
+        let c := localCost grid pos t
+        if c < best then (c, t) else (best, tile))
+      (localCost grid pos shapes[0]!, shapes[0]!)
+    |>.snd
+
+/-- Return the total number of unconnected links over the grid -/
+def conflicts (grid : Rect Tile) : Nat := grid.enum.iter.map (fun (p, _) ↦ cellCost grid ↑p) |>.sum
+
+def expand (grid : Grid) : Grid := Id.run do
   let mut mapping := grid
   let mut updated : Bool := true
   while updated do
@@ -137,13 +176,53 @@ def solve (grid : Grid) : Nat := Id.run do
       if let some c := t.change mapping pos then
         updated := true
         mapping := mapping.set pos c
-  return evaluate mapping
+  return mapping
+
+/-- Return the number of closed circuits. -/
+def loopCount (grid : Rect Tile) : Nat := Id.run do
+  let mut kind : Nat := 0
+  let mut belongs : Rect (Option Nat) := grid.map (fun k ↦ if k == .obs then some kind else none)
+  while let some (p, _) := belongs.enum.iter.find? (fun (p, k) ↦ k.isNone && grid[p]! != .dmg) do
+    kind := kind + 1
+    let mut toVisit := #[(↑p : Vec₂)]
+    while !toVisit.isEmpty do
+      let p := toVisit[toVisit.size - 1]!
+      toVisit := toVisit.pop
+      if belongs[p]!.isNone then
+        belongs := belongs.set p (some kind)
+        for q in grid[p]!.dirs.map (fun (d : Dir) ↦ p + d) |>.filter grid.validIndex? do
+          toVisit := toVisit.push q
+  kind
+
+@[inline]
+def solved (grid : Rect Tile) : Bool :=
+  conflicts grid == 0 && ! grid.enum.any (·.snd == .dmg) && loopCount grid == 1
+
+def minimizeConflicts (grid : Rect Tile) : Rect Tile := Id.run do
+  let mut g := expand grid
+  let mut gen := mkStdGen
+  let targets : Array Vec₂ := grid.enum.filter (·.snd == Tile.dmg) |>.map (·.fst)
+  for _ in 0...600 do
+    if solved g then return (dbg s!"found" g)
+    let cands := targets.filter (localCost g · > 0)
+    let (idx, gen') := randNat gen 0 (cands.size - 1)
+    gen := gen'
+    let p := cands[idx]!
+    g := g.set p (bestTile g p)
+  g
+
+namespace Part1
+
+def solve (grid : Grid) : Nat := evaluate (expand grid)
 
 end Part1
 
 namespace Part2
 
-def solve (_ : Grid) : Nat := Id.run do 0
+def solve (grid : Grid) : Nat := Id.run do
+  let solved := minimizeConflicts grid
+  evaluate solved
+-- dbg s!"{solved}" (evaluate solved)
 
 end Part2
 
