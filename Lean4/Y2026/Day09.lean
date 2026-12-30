@@ -75,7 +75,7 @@ def parse : String → Option Grid := AoCParser.parse parseGrid
 end parser
 
 def Tile.change (self : Tile) (grid : Grid) (pos : Vec₂) : Option Tile := Id.run do
-  if self == .dmg then return none
+  if self != .dmg then return none
   let mut neighbors : Array Int := #[0, 0, 0, 0]
   -- N
   match grid[pos + Dir.N]? with
@@ -97,10 +97,34 @@ def Tile.change (self : Tile) (grid : Grid) (pos : Vec₂) : Option Tile := Id.r
   | none | some .obs | some .ver | some .cbr | some .car => neighbors := neighbors.set! 3 (-1)
   | some .hor | some .cbl | some .cal => neighbors := neighbors.set! 3 1
   | some .dmg => ()
-  none
+  match neighbors with
+  | #[-1, 0, -1, 0] | #[0, 1, 0, 1] | #[-1, 1, -1, 1] => some .cbr
+  | #[0, -1, 0, -1] | #[1, 0, 1, 0] => some .cal
+  | #[-1, 0, 0, -1] | #[0, 1, 1, 0] => some .cbl
+  | #[0, -1, -1, 0] | #[1, 0, 0, 1] => some .car
+  | #[1, 1, 0, 0]
+  | #[0, 0, -1, -1]
+  | #[1, 1, -1, 0]
+  | #[0, 1, -1, -1]
+  | #[1, 0, -1, -1]
+  | #[1, 1, -1, -1]
+  | #[1, 1, 0, -1] =>
+    some .ver
+  | #[0, 0, 1, 1] | #[-1, -1, 1, 0] | #[-1, -1, 0, 1] | #[-1, -1, 1, 1] | #[-1, -1, 0, 0] =>
+    some .hor
+  | #[0, -1, 1, -1] | #[1, -1, 0, -1] | #[1, -1, 1, 0] | #[1, 0, 1, -1] | #[1, -1, 1, -1] =>
+    some .cal
+  | #[-1, 0, 1, -1] | #[0, 1, 1, -1] | #[-1, 1, 1, 0] | #[-1, 1, 0, -1] =>
+    some .cbl
+  | #[0, -1, -1, 1] | #[1, -1, -1, 0] | #[1, -1, 0, 1] | #[1, 0, -1, 1] | #[1, -1, -1, 1] =>
+    some .car
+  | #[-1, 1, -1, 0] | #[-1, 0, -1, 1] | #[-1, 1, 0, 1] | #[0, 1, -1, 1] => some .cbr
+  | #[0, -1, 1, 1] | #[-1, 0, 1, 1] => some .hor
+  | #[-1, 1, 1, -1] => some .cbl
+  | _ => none
 
 def evaluate (g : Grid) : Nat :=
-  g.enum.iter.fold (fun acc (p, t) => acc + (p.fst + p.snd * 1000) * ↑t) 0
+  g.enum.iter.fold (fun acc (p, t) => acc + (p.fst + p.snd * 1000 + 1) * ↑t) 0
 
 namespace Part1
 
@@ -109,13 +133,11 @@ def solve (grid : Grid) : Nat := Id.run do
   let mut updated : Bool := true
   while updated do
     updated := false
-    for (pos, t) in grid.enum do
+    for (pos, t) in mapping.enum do
       if let some c := t.change mapping pos then
         updated := true
         mapping := mapping.set pos c
-      else
-        mapping := mapping.set pos t
-  return dbg s!"{grid}" (evaluate mapping)
+  return evaluate mapping
 
 end Part1
 
