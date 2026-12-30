@@ -24,6 +24,9 @@ inductive Tile where
   | cal
 deriving BEq, Hashable, Repr
 
+instance : Inhabited Tile where
+  default := .obs
+
 instance : Coe Tile Char where
   coe t :=
     match t with
@@ -41,16 +44,17 @@ instance : Coe Tile Char where
 instance : ToString Tile where
   toString s := s!"{(↑s : Char)}"
 
-def Tile.toCost (self : Tile) : Nat :=
-  match self with
-  | .obs => 0
-  | .dmg => 0
-  | .ver => 2
-  | .hor => 3
-  | .cbr => 5
-  | .cbl => 7
-  | .car => 11
-  | .cal => 13
+instance : Coe Tile Nat where
+  coe t :=
+    match t with
+    | .obs => 0
+    | .dmg => 0
+    | .ver => 2
+    | .hor => 3
+    | .cbr => 5
+    | .cbl => 7
+    | .car => 11
+    | .cal => 13
 
 abbrev Grid := Rect Tile
 
@@ -70,11 +74,48 @@ def parse : String → Option Grid := AoCParser.parse parseGrid
 
 end parser
 
-def shortestPath (_grid : Grid) (_be _en : Vec₂) : Nat := Id.run do 0
+def Tile.change (self : Tile) (grid : Grid) (pos : Vec₂) : Option Tile := Id.run do
+  if self == .dmg then return none
+  let mut neighbors : Array Int := #[0, 0, 0, 0]
+  -- N
+  match grid[pos + Dir.N]? with
+  | none | some .obs | some .hor | some .car | some .cal => neighbors := neighbors.set! 0 (-1)
+  | some .ver | some .cbr | some .cbl => neighbors := neighbors.set! 0 1
+  | some .dmg => ()
+  -- S
+  match grid[pos + Dir.S]? with
+  | none | some .obs | some .hor | some .cbr | some .cbl => neighbors := neighbors.set! 1 (-1)
+  | some .ver | some .car | some .cal => neighbors := neighbors.set! 1 1
+  | some .dmg => ()
+  -- W
+  match grid[pos + Dir.W]? with
+  | none | some .obs | some .ver | some .cbl | some .cal => neighbors := neighbors.set! 2 (-1)
+  | some .hor | some .cbr | some .car => neighbors := neighbors.set! 2 1
+  | some .dmg => ()
+  -- E
+  match grid[pos + Dir.E]? with
+  | none | some .obs | some .ver | some .cbr | some .car => neighbors := neighbors.set! 3 (-1)
+  | some .hor | some .cbl | some .cal => neighbors := neighbors.set! 3 1
+  | some .dmg => ()
+  none
+
+def evaluate (g : Grid) : Nat :=
+  g.enum.iter.fold (fun acc (p, t) => acc + (p.fst + p.snd * 1000) * ↑t) 0
 
 namespace Part1
 
-def solve (grid : Grid) : Nat := Id.run do return dbg s!"{grid}" 1
+def solve (grid : Grid) : Nat := Id.run do
+  let mut mapping := grid
+  let mut updated : Bool := true
+  while updated do
+    updated := false
+    for (pos, t) in grid.enum do
+      if let some c := t.change mapping pos then
+        updated := true
+        mapping := mapping.set pos c
+      else
+        mapping := mapping.set pos t
+  return dbg s!"{grid}" (evaluate mapping)
 
 end Part1
 
