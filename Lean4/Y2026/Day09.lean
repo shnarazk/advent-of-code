@@ -57,6 +57,7 @@ instance : Coe Tile Nat where
     | .cal => 13
 
 abbrev Grid := Rect Tile
+abbrev Dom := Rect (Array Tile)
 
 namespace parser
 
@@ -142,7 +143,7 @@ def shapes : Array Tile := #[.ver, .hor, .cbr, .cbl, .car, .cal]
 def Tile.connects (self : Tile) (d : Dir) : Bool := self.dirs.contains d
 
 /-- Return the number of unconnected links at `pos` -/
-def cellCost (grid : Rect Tile) (pos : Vec₂) : Nat :=
+def cellCost (grid : Grid) (pos : Vec₂) : Nat :=
   if let some t := grid[pos]? then
     t.dirs.filter (fun (dir : Dir) ↦
         if let some t' := grid[pos + dir]? then ! t'.dirs.contains dir.opposite else true)
@@ -150,22 +151,71 @@ def cellCost (grid : Rect Tile) (pos : Vec₂) : Nat :=
   else
     0
 
-/-- Note: this function requires a valid `pos`. It's caller's obligation -/
-def localCost (grid : Rect Tile) (pos : Vec₂) (tile : Tile := grid[pos]!) : Nat :=
-  let grid' := grid.set pos tile
-  (cellCost grid' pos) + (Dir.fourDirs.map (fun (d : Dir) ↦ cellCost grid' (pos + d)) |>.sum)
+/-- Unconnected links at `p` when `pos` holds `tile` and the rest of `grid` is unchanged. -/
+def cellCostWith (grid : Grid) (pos : Vec₂) (tile : Tile) (p : Vec₂) : Nat :=
+  let tileAt (q : Vec₂) : Option Tile := if q == pos then some tile else grid[q]?
+  match tileAt p with
+  | none => 0
+  | some t =>
+    (t.dirs.filter fun (dir : Dir) ↦
+      match tileAt (p + dir) with
+      | some t' => ! t'.dirs.contains dir.opposite
+      | none => true).size
 
-def bestTile (grid : Rect Tile) (pos : Vec₂) : Tile :=
-  shapes
-    |>.foldl
-      (fun (best, tile) t ↦
-        let c := localCost grid pos t
-        if c < best then (c, t) else (best, tile))
-      (localCost grid pos shapes[0]!, shapes[0]!)
-    |>.snd
+/-- Note: this function requires a valid `pos`. It's caller's obligation -/
+def localCost (grid : Grid) (pos : Vec₂) (tile : Tile := grid[pos]!) : Nat :=
+  cellCostWith grid pos tile pos
+    + (Dir.fourDirs.map (fun (d : Dir) ↦ cellCostWith grid pos tile (pos + d))).sum
+
+/-- Shapes at `p` that agree with one neighbour's possible shapes in direction `d`. -/
+def supported (t : Tile) (d : Dir) (nbr : Array Tile) : Bool :=
+  if t.connects d then
+    nbr.any (·.connects d.opposite)
+  else
+    nbr.any (! ·.connects d.opposite)
+
+/-- One pass: drop shapes that some neighbour's domain cannot support. -/
+def revise (dom : Rect (Array Tile)) (openPositions : Array Vec₂) : Rect (Array Tile) :=
+  openPositions.foldl
+    (fun dom p =>
+      let kept :=
+        dom[p]!.filter fun t =>
+          Dir.fourDirs.all fun d =>
+            match dom[p + d]? with
+            | none => ! t.connects d
+            | some nbr => supported t d nbr
+      dom.set p kept)
+    dom
+
+def initialDomains (grid : Grid) : Rect (Array Tile) :=
+  grid.map fun t => if t == .dmg then shapes else #[t]
+
+def domainSize (dom : Rect (Array Tile)) (openPositions : Array Vec₂) : Nat :=
+  openPositions.foldl (fun n p => n + dom[p]!.size) 0
+
+def propagate (dom : Rect (Array Tile)) (openPositions : Array Vec₂)
+    : Rect (Array Tile) := Id.run do
+  let mut d := dom
+  let mut size := domainSize d openPositions
+  for _ in 0...openPositions.size * 6 do
+    d := revise d openPositions
+    let size' := domainSize d openPositions
+    if size' == size then break
+    size := size'
+  d
+
+/-- Shapes at `pos` that achieve the minimal local cost. -/
+def bestTiles (grid : Grid) (dom : Rect (Array Tile)) (pos : Vec₂) : Array Tile :=
+  let cands := dom[pos]!
+  if cands.isEmpty then
+    #[]
+  else
+    let costs := cands.map (localCost grid pos ·)
+    let m := costs.foldl min costs[0]!
+    (cands.zip costs).filter (·.snd == m) |>.map (·.fst)
 
 /-- Return the total number of unconnected links over the grid -/
-def conflicts (grid : Rect Tile) : Nat := grid.enum.iter.map (fun (p, _) ↦ cellCost grid ↑p) |>.sum
+def conflicts (grid : Grid) : Nat := grid.enum.iter.map (fun (p, _) ↦ cellCost grid ↑p) |>.sum
 
 def expand (grid : Grid) : Grid := Id.run do
   let mut mapping := grid
@@ -179,37 +229,137 @@ def expand (grid : Grid) : Grid := Id.run do
   return mapping
 
 /-- Return the number of closed circuits. -/
-def loopCount (grid : Rect Tile) : Nat := Id.run do
+def loopCount (grid : Grid) : Nat := Id.run do
   let mut kind : Nat := 0
   let mut belongs : Rect (Option Nat) := grid.map (fun k ↦ if k == .obs then some kind else none)
-  while let some (p, _) := belongs.enum.iter.find? (fun (p, k) ↦ k.isNone && grid[p]! != .dmg) do
-    kind := kind + 1
-    let mut toVisit := #[(↑p : Vec₂)]
-    while !toVisit.isEmpty do
-      let p := toVisit[toVisit.size - 1]!
-      toVisit := toVisit.pop
-      if belongs[p]!.isNone then
-        belongs := belongs.set p (some kind)
-        for q in grid[p]!.dirs.map (fun (d : Dir) ↦ p + d) |>.filter grid.validIndex? do
-          toVisit := toVisit.push q
+  let starts : Array Vec₂ :=
+    grid.enum.filter (fun (_, k) ↦ k != .obs && k != .dmg) |>.map (fun (p, _) ↦ ↑p)
+  for start in starts do
+    if belongs[start]!.isNone then
+      kind := kind + 1
+      let mut toVisit := #[start]
+      while !toVisit.isEmpty do
+        let p := toVisit[toVisit.size - 1]!
+        toVisit := toVisit.pop
+        if belongs[p]!.isNone then
+          belongs := belongs.set p (some kind)
+          for q in grid[p]!.dirs.map (fun (d : Dir) ↦ p + d) |>.filter grid.validIndex? do
+            toVisit := toVisit.push q
   kind
 
 @[inline]
-def solved (grid : Rect Tile) : Bool :=
+def solved (grid : Grid) : Bool :=
   conflicts grid == 0 && ! grid.enum.any (·.snd == .dmg) && loopCount grid == 1
 
-def minimizeConflicts (grid : Rect Tile) : Rect Tile := Id.run do
-  let mut g := expand grid
+/--
+Shapes for `p` whose links agree with every already-decided neighbour in `g`.
+A `.dmg` neighbour is undecided and imposes no constraint.
+-/
+def consistentTiles (g : Grid) (dom : Dom) (p : Vec₂) : Array Tile :=
+  dom[p]!.filter fun (t : Tile) ↦
+    Dir.fourDirs.all fun (d : Dir) ↦
+      match g[p + d]? with
+      | none => ! t.connects d
+      | some .dmg => true
+      | some q => t.connects d == q.connects d.opposite
+
+/-- Assign all `openPositions` in order, collecting complete boards until `cap` is reached. -/
+partial def allLocalSolutions
+    (openPositions : List Vec₂) (g : Grid) (dom : Dom) (acc : Array Grid) (cap : Nat)
+    : Array Grid := Id.run do
+  if acc.size ≥ cap then return acc
+  match openPositions with
+  | [] => acc.push g
+  | p :: rest =>
+    (consistentTiles g dom p).foldl
+      (fun acc (t : Tile) ↦ allLocalSolutions rest (g.set p t) dom acc cap)
+      acc
+
+/-- Chebyshev distance: the square window used by the Rust code. -/
+def distance (a b : Vec₂) : Nat :=
+  let d := a - b
+  max d.fst.natAbs d.snd.natAbs
+
+/--
+Candidate boards: re-solve the free cells within `radius` of `center`, keeping the rest fixed.
+-/
+def window (grid : Grid) (dom : Dom) (free : Array Vec₂) (center : Vec₂) (radius : Nat := 3)
+    : Array Grid := Id.run do
+  let cells := free.filter (distance · center ≤ radius)
+  let g := cells.foldl (·.set · .dmg) grid
+  allLocalSolutions cells.toList g dom #[] 200
+
+/-- One window step: keep the best candidate board if it does not add loops. -/
+def windowStep (grid : Grid) (dom : Dom) (free : Array Vec₂) (center : Vec₂) : Grid :=
+  let best :=
+    (window grid dom free center).foldl
+      (fun (acc : Option (Rect Tile × Nat)) g =>
+        let l := loopCount g
+        match acc with
+        | some (_, bl) => if l < bl then some (g, l) else acc
+        | none => some (g, l))
+      none
+  match best with
+  | some (g, l) => if l ≤ loopCount grid then g else grid
+  | none => grid
+
+/-- Window search: repeat window steps centred on random open positions until `solved`. -/
+def windowSearch (grid : Grid) (dom : Dom) (free : Array Vec₂) (seed : Nat) (fuel : Nat)
+    : Grid := Id.run do
+  let mut g := grid
+  let mut gen := mkStdGen seed
+  for _ in 0...fuel do
+    if solved g then break
+    let (idx, gen') := randNat gen 0 (free.size - 1)
+    gen := gen'
+    g := windowStep g dom free free[idx]!
+  g
+
+def minimizeConflicts (grid : Grid) (dom : Dom) (targets : Array Vec₂) (fuel : Nat := 20000)
+    : Grid := Id.run do
   let mut gen := mkStdGen
-  let targets : Array Vec₂ := grid.enum.filter (·.snd == Tile.dmg) |>.map (·.fst)
-  for _ in 0...600 do
-    if solved g then return (dbg s!"found" g)
+  let mut g := grid
+  for _ in 0...fuel do
+    if solved g then return g
     let cands := targets.filter (localCost g · > 0)
+    if cands.isEmpty then break
     let (idx, gen') := randNat gen 0 (cands.size - 1)
     gen := gen'
-    let p := cands[idx]!
-    g := g.set p (bestTile g p)
+    if let some p := cands[idx]? then
+      let bests := bestTiles g dom p
+      if bests.isEmpty then break
+      let (bi, gen') := randNat gen 0 (bests.size - 1)
+      gen := gen'
+      g := g.set p bests[bi]!
   g
+
+def randomStart (g : Grid) (dom : Dom) (free : Array Vec₂) (seed : Nat) : Grid := Id.run do
+  let mut gen := mkStdGen seed
+  let mut g := g
+  for p in free do
+    let cands := dom[p]!
+    if cands.isEmpty then continue
+    let (i, gen') := randNat gen 0 (cands.size - 1)
+    gen := gen'
+    g := g.set p cands[i]!
+  g
+
+/-- Minimize conflicts, then window search. Retries with new seeds until `solved`. -/
+def repair (grid : Grid) (seeds : List Nat) : Option Grid :=
+  let g := expand grid
+  let dmg : Array Vec₂ := g.enum.filter (·.snd == .dmg) |>.map (·.fst)
+  let dom : Dom := propagate (initialDomains g) dmg
+  let free := dmg.filter (fun p ↦ dom[p]!.size > 1)
+  seeds.findSome? fun seed =>
+    let start := minimizeConflicts (randomStart g dom free seed) dom dmg
+    if conflicts start != 0 then
+      none
+    else
+      let g' := windowSearch start dom free seed 2000
+      if solved g' then
+        some g'
+      else
+        none
 
 namespace Part1
 
@@ -219,10 +369,7 @@ end Part1
 
 namespace Part2
 
-def solve (grid : Grid) : Nat := Id.run do
-  let solved := minimizeConflicts grid
-  evaluate solved
--- dbg s!"{solved}" (evaluate solved)
+def solve (grid : Grid) : Nat := repair grid (List.range 100) |>.mapOr evaluate 0
 
 end Part2
 
