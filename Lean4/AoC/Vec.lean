@@ -139,6 +139,11 @@ macro_rules
 
 -- def Vec₂.toUInt64 (v : Vec₂) : (UInt64 × UInt64) := (v.1.toUInt64, v.2.toUInt64)
 
+/-- return the manhattagn distnce between `a` and `b` -/
+def manhattanDistance (a b : Vec₂) : Nat :=
+  let d := a - b
+  d.fst.natAbs + d.snd.natAbs
+
 /-- return the opposite dir -/
 def Dir.opposite (d : Dir) : Dir :=
   match d with
