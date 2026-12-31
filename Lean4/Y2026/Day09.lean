@@ -1,11 +1,8 @@
 module
 
 public import Itertools
-public meta import Itertools
 public import WinnowParsers
-public meta import WinnowParsers
 public import «AoC».Basic
-public meta import «AoC».Basic
 public import «AoC».Combinator
 public import «AoC».Vec
 
@@ -175,7 +172,7 @@ def supported (t : Tile) (d : Dir) (nbr : Array Tile) : Bool :=
     nbr.any (! ·.connects d.opposite)
 
 /-- One pass: drop shapes that some neighbour's domain cannot support. -/
-def revise (dom : Rect (Array Tile)) (openPositions : Array Vec₂) : Rect (Array Tile) :=
+def revise (dom : Dom) (openPositions : Array Vec₂) : Dom :=
   openPositions.foldl
     (fun dom p =>
       let kept :=
@@ -187,14 +184,12 @@ def revise (dom : Rect (Array Tile)) (openPositions : Array Vec₂) : Rect (Arra
       dom.set p kept)
     dom
 
-def initialDomains (grid : Grid) : Rect (Array Tile) :=
-  grid.map fun t => if t == .dmg then shapes else #[t]
+def initialDomains (grid : Grid) : Dom := grid.map fun t => if t == .dmg then shapes else #[t]
 
-def domainSize (dom : Rect (Array Tile)) (openPositions : Array Vec₂) : Nat :=
+def domainSize (dom : Dom) (openPositions : Array Vec₂) : Nat :=
   openPositions.foldl (fun n p => n + dom[p]!.size) 0
 
-def propagate (dom : Rect (Array Tile)) (openPositions : Array Vec₂)
-    : Rect (Array Tile) := Id.run do
+def propagate (dom : Dom) (openPositions : Array Vec₂) : Dom := Id.run do
   let mut d := dom
   let mut size := domainSize d openPositions
   for _ in 0...openPositions.size * 6 do
@@ -205,7 +200,7 @@ def propagate (dom : Rect (Array Tile)) (openPositions : Array Vec₂)
   d
 
 /-- Shapes at `pos` that achieve the minimal local cost. -/
-def bestTiles (grid : Grid) (dom : Rect (Array Tile)) (pos : Vec₂) : Array Tile :=
+def bestTiles (grid : Grid) (dom : Dom) (pos : Vec₂) : Array Tile :=
   let cands := dom[pos]!
   if cands.isEmpty then
     #[]
