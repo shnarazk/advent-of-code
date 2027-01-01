@@ -5,9 +5,17 @@
 * [adventofcode.com](https://adventofcode.com/)
 * [r/adventofcode](https://www.reddit.com/r/adventofcode/)
 * [unofficial survey](https://jeroenheijmans.github.io/advent-of-code-surveys/)
-* [my old data visualizer](https://github.com/shnarazk/AoCVisualizer)
 
 I solve all the problems in Rust and sometimes use some other interesting languages.
+
+### Benchmarks
+
+```
+$ cargo run --release -- -y YEAR -b
+$ lake exe aoc -y YEAR -b
+$ cd misc
+$ typst compile --input year=202X --format svg hist-lean4.typ hist-202X-lean4.svg
+```
 
 ## 2026
 
@@ -22,7 +30,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 - day10: tiny changes in implementation make big differences: my first heuristics was not good
 - day11: `preimage`: build the inverse function
 
-![](misc/hist-2026.svg)
+![](misc/hist-2026-lean4.svg)
 
 ## 2025
 
@@ -35,7 +43,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 - day09: problem contains only 1K points per axis like [Y2021Day22](https://adventofcode.com/2021/day/22)
 - day10: ILP that I've never used
 
-![](misc/hist-2025.svg)
+![](misc/hist-2025-lean4.svg)
 
 ## 2024 completed
 
@@ -49,7 +57,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 - day18: bisect
 - day24: a variant of search problem with a shallow but vast search space requiring mathematical intuition or analysis
 
-![](misc/hist-2024.svg)
+![](misc/hist-2024-lean4.svg)
 
 ## 2023 completed
 
@@ -58,7 +66,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2023)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2023/README.md)
 
-![](misc/hist-2023.svg)
+![](misc/hist-2023-rust.svg)
 
 ## 2022 completed
 
@@ -67,7 +75,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2022)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2022/README.md)
 
-![](misc/hist-2022.svg)
+![](misc/hist-2022-rust.svg)
 
 ## 2021 completed
 
@@ -78,7 +86,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 
 - day22: convert to a problem-size small world by heterogeneous scaling!
 
-![](misc/hist-2021.svg)
+![](misc/hist-2021-rust.svg)
 
 ## 2020 completed
 
@@ -87,7 +95,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2020)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2020/README.md)
 
-![](misc/hist-2020.svg)
+![](misc/hist-2020-rust.svg)
 
 ## 2019 completed
 
@@ -96,7 +104,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2019)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2019/README.md)
 
-![](misc/hist-2019.svg)
+![](misc/hist-2019-rust.svg)
 
 ## 2018 completed
 
@@ -105,7 +113,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2018)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2018/README.md)
 
-![](misc/hist-2018.svg)
+![](misc/hist-2018-rust.svg)
 
 ## 2017 completed
 
@@ -114,7 +122,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2017)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2017/README.md)
 
-![](misc/hist-2017.svg)
+![](misc/hist-2017-rust.svg)
 
 ## 2016 completed
 
@@ -123,7 +131,7 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2016)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2016/README.md)
 
-![](misc/hist-2016.svg)
+![](misc/hist-2016-rust.svg)
 
 ## 2015 completed
 
@@ -132,4 +140,4 @@ I solve all the problems in Rust and sometimes use some other interesting langua
 * [calendar](https://adventofcode.com/2015)
 * [execution time in Rust](https://github.com/shnarazk/advent-of-code/blob/main/src/y2015/README.md)
 
-![](misc/hist-2015.svg)
+![](misc/hist-2015-rust.svg)
