@@ -1,18 +1,18 @@
 module
 
-public import «AoC».Basic
-public import «Y2026».Day01
-public import «Y2026».Day02
-public import «Y2026».Day03
-public import «Y2026».Day04
-public import «Y2026».Day05
-public import «Y2026».Day06
-public import «Y2026».Day07
-public import «Y2026».Day08
-public import «Y2026».Day09
-public import «Y2026».Day10
-public import «Y2026».Day11
-public import «Y2026».Day12
+public import «AoCLib».Basic
+public import «y2026».Day01
+public import «y2026».Day02
+public import «y2026».Day03
+public import «y2026».Day04
+public import «y2026».Day05
+public import «y2026».Day06
+public import «y2026».Day07
+public import «y2026».Day08
+public import «y2026».Day09
+public import «y2026».Day10
+public import «y2026».Day11
+public import «y2026».Day12
 
 @[expose] public section
 

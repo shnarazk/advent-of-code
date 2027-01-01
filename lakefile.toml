@@ -3,6 +3,7 @@ version = "0.6.1"
 lintDriver = "batteries/runLinter"
 testRunner = "testDriver"
 defaultTargets = ["aoc"]
+# srcDir = "src"
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -34,19 +35,24 @@ git = "git@github.com:shnarazk/lean4-winnow.git"
 rev = "main"
 
 [[lean_lib]]
-name = "AoC"
+name = "AoCLib"
+srcDir = "src/Lean4-lib"
+
+# [[lean_lib]]
+# name = "y2023"
+# srcDir = "src"
+#
+# [[lean_lib]]
+# name = "y2024"
+# srcDir = "src"
+#
+# [[lean_lib]]
+# name = "y2025"
+# srcDir = "src"
 
 [[lean_lib]]
-name = "Y2023"
-
-[[lean_lib]]
-name = "Y2024"
-
-[[lean_lib]]
-name = "Y2025"
-
-[[lean_lib]]
-name = "Y2026"
+name = "y2026"
+srcDir = "src"
 
 [[lean_exe]]
 name = "aoc"
@@ -54,11 +60,11 @@ root = "AoC"
 moreLinkArgs = ["-O3", "-UNDEBUG"]
 buildType = "release"
 
-[[lean_exe]]
-name = "testDriver"
-# globs = [".+"]
-root = "testDriver"
-srcDir = "tests"
+# [[lean_exe]]
+# name = "testDriver"
+# # globs = [".+"]
+# root = "testDriver"
+# srcDir = "tests"
 
 # [[require]]
 # name = "LPVerify"

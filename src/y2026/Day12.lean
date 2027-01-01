@@ -2,9 +2,9 @@ module
 
 public import Itertools
 public import WinnowParsers
-public import «AoC».Basic
-public meta import «AoC».Basic
-public import «AoC».Vec
+public import AoCLib.Basic
+public meta import AoCLib.Basic
+public import AoCLib.Vec
 
 namespace Y2026.Day12
 

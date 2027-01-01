@@ -2,7 +2,7 @@ module
 
 @[expose] public section
 
-namespace AoC.Color
+namespace AoCLib.Color
 /-- ANSI escape sequence for **red** foreground text. -/
 def red : String := "\x1B[001m\x1B[031m"
 /-- ANSI escape sequence for **green** foreground text. -/
@@ -20,4 +20,4 @@ def revert : String := "\x1B[1A\x1B[1G\x1B[1K"
 /-- ANSI escape sequence for **reverse video** styling. -/
 def reverse : String := "\x1B[001m\x1B[07m"
 
-end AoC.Color
+end AoCLib.Color
