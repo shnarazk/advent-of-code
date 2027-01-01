@@ -3,7 +3,7 @@
 #set page(width: auto, height: auto, margin: 10pt)
 
 #let build_svg(year: int) = {
-  let data = json(str(year) + "/stats.json");
+  let data = json(str(year) + "/stats_rust.json");
   lq.diagram(
     width: 10cm,
     title: [Advent of Code #year: Execution Time Distribution],
@@ -32,7 +32,7 @@
         data.kde.map(a => a.at(0)),
         data.kde.map(a => a.at(1)),
         smooth: true,
-        label: [KDE],
+        label: [KDE (Rust)],
         color: red, stroke: 1pt, mark-size: 6pt,
       )
     )

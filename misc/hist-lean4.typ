@@ -3,8 +3,8 @@
 #set page(width: auto, height: auto, margin: 10pt)
 
 #let build_svg(year: int) = {
-  let data = json(str(year) + "/stats.json");
-  let rust_data = json("../../misc/" + str(year) + "/stats.json");
+  let data = json(str(year) + "/stats_lean4.json");
+  let rust_data = json(str(year) + "/stats_rust.json");
   lq.diagram(
     width: 10cm,
     title: [Advent of Code #year in Lean4: Execution Time Distribution],
@@ -34,7 +34,7 @@
         data.kde.map(a => a.at(0)),
         data.kde.map(a => a.at(1)),
         smooth: true,
-        label: [KDE],
+        label: [KDE (Lean4)],
         color: red, stroke: 1pt, mark-size: 6pt,
       )
     ),

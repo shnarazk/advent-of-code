@@ -223,7 +223,7 @@ fn bench(config: ConfigAoC) {
     if !matches!(fs::exists(&dump_dir), Ok(true)) {
         fs::create_dir_all(&dump_dir).unwrap_or_else(|_| panic!("failed to create {dump_dir}"));
     }
-    let data_output: String = format!("{}/execution_time.json", dump_dir);
+    let data_output: String = format!("{}/execution_time_rust.json", dump_dir);
     if let Ok(json) = serde_json::to_string(&results) {
         let mut file =
             File::create(&data_output).unwrap_or_else(|_| panic!("fail to open {data_output}"));
@@ -236,7 +236,7 @@ fn bench(config: ConfigAoC) {
         );
     };
     // dump histogram and KDE
-    let stat_output: String = format!("{}/stats.json", dump_dir);
+    let stat_output: String = format!("{}/stats_rust.json", dump_dir);
     let times: Vec<f64> = results.iter().map(|r| r.time.log10()).collect::<Vec<_>>();
     let hi = kde::hist(&times, -1.0, 5.0, 6);
     let mut kd = kde::kde(&times, -1.0, 5.0, 6);
