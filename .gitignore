@@ -18,3 +18,6 @@ Cargo.lock
 # /misc/*.png
 /misc/**/*.png
 /misc/answers.json
+
+# Lean4
+/.lake

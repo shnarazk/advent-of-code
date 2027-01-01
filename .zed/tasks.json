@@ -1,28 +1,6 @@
 // Static tasks configuration.
 //
-// Example:
 [
-  {
-    "label": "AoC run",
-    "command": "cargo run --",
-    "args": ["${ZED_FILENAME:3:2}"],
-    // "env": { "foo": "bar" },
-    "use_new_terminal": false,
-    "allow_concurrent_runs": false,
-    "reveal": "always",
-    "hide": "never",
-    "shell": "system"
-  },
-  {
-    "label": "AoC run with test data 0",
-    "command": "cargo run --",
-    "args": ["${ZED_FILENAME:3:2}", "0"],
-    "use_new_terminal": false,
-    "allow_concurrent_runs": false,
-    "reveal": "always",
-    "hide": "never",
-    "shell": "system"
-  },
   {
     "label": "cargo clippy",
     "command": "cargo clippy",
@@ -34,5 +12,14 @@
     "shell": "system",
     "show_summary": true,
     "tags": ["cargo clippy"]
+  },
+  {
+    "label": "Lean4 lint",
+    "command": "lake build && lake lint",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "hide": "never",
+    "shell": "system",
   }
 ]
