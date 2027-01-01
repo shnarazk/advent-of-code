@@ -7,7 +7,7 @@
   let rust_data = json(str(year) + "/stats_rust.json");
   lq.diagram(
     width: 10cm,
-    title: [Advent of Code #year in Lean4: Execution Time Distribution],
+    title: [Advent of Code #year: Execution Time Distribution],
     xlabel: [Execution Time (ms, log scale)],
     legend: (position: right + top),
     margin: (top: 20%),
@@ -23,7 +23,7 @@
       lq.bar(
         data.hist.map(a => a.at(0) + 0.5), data.hist.map(a => a.at(1)),
         fill: blue.lighten(40%),
-        label: [Histogram]
+        label: [Histogram (Lean4)]
       )
     ),
     lq.yaxis(

@@ -1,9 +1,9 @@
 # 2026 Benchmark
 
 - Apple Silicon M3
-- Rust 1.100.1
-- Lean4 4.37.0-rc2, 4.38.0-rc2
-- Factor 102
+- Rust: 1.100.1, 1.101
+- Lean4x: v4.37.0-rc2, v4.38.0-rc2
+- Factor: 0.102
 - time unit is `msec`
 - `^` for using a worse algorithm
 - `🤖` for using AI
@@ -23,4 +23,6 @@
 |    10 | 🤖 55.1 | ✍️ 359.0 |        |
 |    11 |  🤖 6.3 | ✍️ 69162.4 |      |
 |    12 | 🤖 17.8 | ✍️ 97.6 |         |
-| total |   975.7 |         |         |
+| total |   975.7 | 131010.0|         |
+
+![](../../misc/hist-lean4-2026.svg)
