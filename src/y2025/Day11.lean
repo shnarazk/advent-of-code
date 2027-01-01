@@ -2,7 +2,7 @@ module
 
 public import Itertools
 public import WinnowParsers
-public import «AoC».Basic
+public import AoCLib.Basic
 
 namespace Y2025.Day11
 

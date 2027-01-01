@@ -3,10 +3,10 @@ module
 public import Itertools
 public import WinnowParsers
 public meta import WinnowParsers
-public import «AoC».Basic
-public meta import «AoC».Basic
-public import «AoC».Math
-public meta import «AoC».Math
+public import AoCLib.Basic
+public meta import AoCLib.Basic
+public import AoCLib.Math
+public meta import AoCLib.Math
 
 abbrev Vec := Array Int
 
