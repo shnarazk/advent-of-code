@@ -1,4 +1,4 @@
-import AoC.Color
+import AoCLib.Color
 
 -- @[test]
 def myTest : IO Unit := do
@@ -6,5 +6,5 @@ def myTest : IO Unit := do
     throw (IO.userError "Math is broken!")
 
 def main (_args : List String) : IO UInt32 := do
-  IO.println s!"{AoC.Color.blue}Test driver works.{AoC.Color.reset}"
+  IO.println s!"{AoCLib.Color.blue}Test driver works.{AoCLib.Color.reset}"
   return 0

@@ -3,7 +3,6 @@ version = "0.6.1"
 lintDriver = "batteries/runLinter"
 testRunner = "testDriver"
 defaultTargets = ["aoc"]
-# srcDir = "src"
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -60,11 +59,11 @@ root = "AoC"
 moreLinkArgs = ["-O3", "-UNDEBUG"]
 buildType = "release"
 
-# [[lean_exe]]
-# name = "testDriver"
-# # globs = [".+"]
-# root = "testDriver"
-# srcDir = "tests"
+[[lean_exe]]
+name = "testDriver"
+# globs = [".+"]
+root = "testDriver"
+srcDir = "tests"
 
 # [[require]]
 # name = "LPVerify"
