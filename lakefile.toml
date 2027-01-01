@@ -42,9 +42,9 @@ srcDir = "src/Lean4-lib"
 # name = "y2023"
 # srcDir = "src"
 
-# [[lean_lib]]
-# name = "y2024"
-# srcDir = "src"
+[[lean_lib]]
+name = "y2024"
+srcDir = "src"
 
 [[lean_lib]]
 name = "y2025"

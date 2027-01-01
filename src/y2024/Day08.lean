@@ -2,8 +2,8 @@ module
 
 public import Itertools
 public import WinnowParsers
-public import «AoC».Basic
-public import «AoC».Vec
+public import AoCLib.Basic
+public import AoCLib.Vec
 public import Init.Data.SInt.Basic
 
 namespace Y2024.Day08
@@ -11,7 +11,7 @@ namespace Y2024.Day08
 open Std Accumulation Dim2
 
 -- syntax:50 term:51 " <₀ " term:50 : term
--- macro_rules | `($a <₀ $b) => `(Vec\_2.geZeroAndLt $b $a)
+-- macro_rules | `($a <₀ $b) => `(Vec₂.geZeroAndLt $b $a)
 
 structure Input where
   anntena : List (Char × Vec₂)

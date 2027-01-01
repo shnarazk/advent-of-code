@@ -1,9 +1,9 @@
 module
 
 public import WinnowParsers
-public import «AoC».Basic
-public import «AoC».Combinator
-public import «AoC».Vec
+public import AoCLib.Basic
+public import AoCLib.Combinator
+public import AoCLib.Vec
 
 namespace Y2024.Day10
 open Accumulation CiCL Dim2 Std

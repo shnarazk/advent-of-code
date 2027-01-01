@@ -3,8 +3,8 @@ module
 public import Std
 public import Std.Internal.Parsec
 public import WinnowParsers
-public import «AoC».Basic
-public import «AoC».Combinator
+public import AoCLib.Basic
+public import AoCLib.Combinator
 
 namespace Y2024.Day02
 open CiCL
