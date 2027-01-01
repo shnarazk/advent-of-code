@@ -1,5 +1,0 @@
-(library
- (name y2025)
- (libraries angstrom aoc eio_main eio eio_posix)
- (preprocess
-  (pps ppx_deriving.show)))
