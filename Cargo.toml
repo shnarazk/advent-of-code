@@ -3,7 +3,6 @@ name = "adventofcode"
 version = "0.26.1"
 authors = ["Narazaki, Shuji <shujinarazaki@protonmail.com>"]
 edition = "2024"
-autobins = false
 default-run = "adventofcode"
 rust-version = "1.101"
 
@@ -29,7 +28,6 @@ winnow = "^1.0"
 
 [features]
 default = ["y2026"]
-# default = ["y2026", "y2025"]
 # default = ["y2026", "y2025", "y2024", "y2023", "y2022", "y2021", "y2020", "y2019", "y2018", "y2017", "y2016", "y2015"]
 use_lp_solver = ["microlp"]
 y2026 = ["use_lp_solver"]
