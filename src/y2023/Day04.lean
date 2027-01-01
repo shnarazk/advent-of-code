@@ -1,6 +1,6 @@
 module
 
-public import «AoC».Basic
+public import AoCLib.Basic
 
 namespace Y2023.Day04
 

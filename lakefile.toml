@@ -38,9 +38,9 @@ rev = "main"
 name = "AoCLib"
 srcDir = "src/Lean4-lib"
 
-# [[lean_lib]]
-# name = "y2023"
-# srcDir = "src"
+[[lean_lib]]
+name = "y2023"
+srcDir = "src"
 
 [[lean_lib]]
 name = "y2024"

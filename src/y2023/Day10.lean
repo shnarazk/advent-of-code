@@ -1,10 +1,10 @@
 module
 
 public import WinnowParsers
-public import «AoC».Basic
-public import «AoC».Combinator
-public import «AoC».Vec
-public meta import «AoC».Vec
+public import AoCLib.Basic
+public import AoCLib.Combinator
+public import AoCLib.Vec
+public meta import AoCLib.Vec
 
 namespace Y2023.Day10
 

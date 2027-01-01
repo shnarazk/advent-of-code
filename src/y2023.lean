@@ -1,27 +1,27 @@
 module
 
 -- This module serves as the root of the `Y2023` library.
-public import «AoC».Basic
-public import «Y2023».Day01
-public import «Y2023».Day02
-public import «Y2023».Day03
-public import «Y2023».Day04
-public import «Y2023».Day05
-public import «Y2023».Day06
-public import «Y2023».Day07
-public import «Y2023».Day08
-public import «Y2023».Day09
-public import «Y2023».Day10
-public import «Y2023».Day11
-public import «Y2023».Day12
-public import «Y2023».Day13
-public import «Y2023».Day14
-public import «Y2023».Day15
-public import «Y2023».Day16
-public import «Y2023».Day17
-public import «Y2023».Day18
-public import «Y2023».Day19
-public import «Y2023».Day20
+public import AoCLib.Basic
+public import «y2023».Day01
+public import «y2023».Day02
+public import «y2023».Day03
+public import «y2023».Day04
+public import «y2023».Day05
+public import «y2023».Day06
+public import «y2023».Day07
+public import «y2023».Day08
+public import «y2023».Day09
+public import «y2023».Day10
+public import «y2023».Day11
+public import «y2023».Day12
+public import «y2023».Day13
+public import «y2023».Day14
+public import «y2023».Day15
+public import «y2023».Day16
+public import «y2023».Day17
+public import «y2023».Day18
+public import «y2023».Day19
+public import «y2023».Day20
 
 @[expose] public section
 

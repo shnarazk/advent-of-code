@@ -1,8 +1,8 @@
 module
 
 public import WinnowParsers
-public import «AoC».Basic
-public import «AoC».Combinator
+public import AoCLib.Basic
+public import AoCLib.Combinator
 
 namespace Y2023.Day11
 

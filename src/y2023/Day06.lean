@@ -2,8 +2,8 @@ module
 
 public import Batteries.Data.List.Basic
 public import WinnowParsers
-public import «AoC».Basic
-public import «AoC».Math
+public import AoCLib.Basic
+public import AoCLib.Math
 
 namespace Y2023.Day06
 open Accumulation

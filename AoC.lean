@@ -9,7 +9,7 @@ public import AoCLib.Basic
 public import AoCLib.Color
 public import AoCLib.Combinator
 public import AoCLib.Stats
--- public import «y2023»
+public import «y2023»
 public import «y2024»
 public import «y2025»
 public import «y2026»
@@ -38,7 +38,7 @@ def elapsedTime {α : Type} {m : Type → Type u} [Monad m] [MonadLiftT BaseIO m
 /-- Assoc List of year → day → part → solver function -/
 def events : Batteries.AssocList Nat (Nat × (Nat → Option String → IO AocProblem)) :=
   Batteries.AssocList.nil
-    -- |>.cons 2023 (Y2023.solvedDays, Y2023.solve)
+    |>.cons 2023 (Y2023.solvedDays, Y2023.solve)
     |>.cons 2024 (Y2024.solvedDays, Y2024.solve)
     |>.cons 2025 (Y2025.solvedDays, Y2025.solve)
     |>.cons 2026 (Y2026.solvedDays, Y2026.solve)

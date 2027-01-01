@@ -2,10 +2,10 @@ module
 
 public import WinnowParsers
 public meta import WinnowParsers
-public import «AoC».Basic
-public meta import «AoC».Basic
-public import «AoC».Combinator
-public import «AoC».Math
+public import AoCLib.Basic
+public meta import AoCLib.Basic
+public import AoCLib.Combinator
+public import AoCLib.Math
 
 namespace Y2023.Day20
 
