@@ -35,7 +35,7 @@
         data.kde.map(a => a.at(1)),
         smooth: true,
         label: [KDE (Lean4)],
-        color: red, stroke: 1pt, mark-size: 6pt,
+        color: blue, stroke: 1pt, mark-size: 6pt,
       )
     ),
     lq.yaxis(
@@ -47,7 +47,7 @@
         rust_data.kde.map(a => a.at(1)),
         smooth: true,
         label: [KDE (Rust)],
-        color: gray, stroke: 0.7pt, mark-size: 6pt,
+        color: orange, stroke: 0.7pt, mark-size: 6pt,
       )
     )
   )

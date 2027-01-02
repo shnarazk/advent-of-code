@@ -21,7 +21,7 @@
       lim: (0, 10),
       lq.bar(
         data.hist.map(a => a.at(0) + 0.5), data.hist.map(a => a.at(1)),
-        fill: blue.lighten(40%),
+        fill: orange.lighten(40%),
         label: [Histogram (Rust)]
       )
     ),
@@ -34,7 +34,7 @@
         data.kde.map(a => a.at(1)),
         smooth: true,
         label: [KDE (Rust)],
-        color: red, stroke: 1pt, mark-size: 6pt,
+        color: orange, stroke: 1pt, mark-size: 6pt,
       )
     )
   )
