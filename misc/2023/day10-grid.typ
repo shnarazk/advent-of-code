@@ -3,7 +3,7 @@
 
 #let build_svg(year: int) = {
   let bool_data = json("day10.json");
-  let data = bool_data.map(low => low.map(b => if b { 1.0 } else { 0.0 }))
+  let data = bool_data.map(row => row.map(b => if b { 1.0 } else { 0.0 }))
   lq.diagram(
     width: 10cm, height: 10cm,
     lq.colormesh(
