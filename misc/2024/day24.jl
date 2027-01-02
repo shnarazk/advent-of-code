@@ -48,16 +48,5 @@ end
 
 # Plot the graph
 layout = (args...) -> spring_layout(args...; C=30)
-draw(
-    PNG("test.png"),
-    gplot(
-        g,
-        # layout=layout,
-        # layout=stressmajorize_layout,
-        # linetype="curve",
-        # nodelabel=sorted_labels,
-        nodesize=0.05,
-        arrowlengthfrac=0.04,
-    )
-)
+draw(PNG("test.png"), gplot(g, nodesize=0.05, arrowlengthfrac=0.04))
 run(`pkill -9 gksqt`)

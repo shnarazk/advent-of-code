@@ -20,8 +20,6 @@ end
 # Plot the graph
 embed(g, :spring)
 set_vertex_size(g, 1)
-draw(
-    g,
-)
+draw(g)
 savefig("day23.png")
 run(`pkill -9 gksqt`)
